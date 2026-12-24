@@ -25,7 +25,7 @@
 
   // что человек успел: только его собственные отметки, финиш вне счёта
   function facts(p, S) {
-    const been = S.bars.filter(b => !b.finish && (p.marks[b.id]?.arrived_at || p.marks[b.id]?.photos || p.marks[b.id]?.result));
+    const been = S.bars.filter(b => !b.out && (p.marks[b.id]?.arrived_at || p.marks[b.id]?.photos || p.marks[b.id]?.result));
     const tasks = S.bars.filter(b => b.challenge_id && p.marks[b.id] && (been.includes(b) || b.finish)).sort((a, b) => (a.challenge_at || "") < (b.challenge_at || "") ? -1 : 1)
       .map(b => ({ c: S.challenges.find(c => c.id === b.challenge_id), r: p.marks[b.id].result })).filter(t => t.c);
     const ach = Look.ACH.filter(a => p.ach[a.id]).sort((a, b) => p.ach[a.id] < p.ach[b.id] ? 1 : -1);

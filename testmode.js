@@ -11,7 +11,7 @@
     return picture = c.toDataURL("image/jpeg", .8);
   }
   const bots = () => Store.state.players.filter(p => p.id.startsWith("bot"));
-  const waiting = () => { const b = Store.state.cur; return b?.arrived_at && !b.done_at && bots().every(p => !p.marks[b.id]); };
+  const waiting = () => { const b = Store.state.cur; return b?.arrived_at && !b.done_at && !b.food && bots().every(p => !p.marks[b.id]); };
   async function crowd() { // боты отмечаются, пьют, проходят или проваливают задание
     const b = Store.state.cur, list = bots(), n = Store.state.doneCount;
     for (const [i, p] of list.entries()) {
@@ -34,8 +34,9 @@
       const S = Store.state, b = S.cur;
       if (S.game.finished_at) return "";
       if (!b) return T("Идём в {0}", next()?.name);
-      if (!b.challenge_id) return T("Крутить барабан");
+      if (!b.challenge_id && !b.food) return T("Крутить барабан");
       if (!b.arrived_at) return T("Мы пришли");
+      if (b.food && !b.pairs) return T("Раздать, кто кому покупает");
       if (waiting()) return T("Боты пьют и сдают задание");
       return !next() ? T("Закончить вечер") : T("Дальше: {0}", next().name);
     },
@@ -45,8 +46,9 @@
         const S = Store.state, b = S.cur;
         if (S.game.finished_at) return;
         if (!b) await Store.goto(next().id);
-        else if (!b.challenge_id) { await Store.spin(); if (quick && Store.state.cur.spin) await Store.assign(Store.state.cur.challenge_id); }
+        else if (!b.challenge_id && !b.food) { await Store.spin(); if (quick && Store.state.cur.spin) await Store.assign(Store.state.cur.challenge_id); }
         else if (!b.arrived_at) await Store.arrive(true);
+        else if (b.food && !b.pairs) { for (const p of bots()) await Store.checkin(p.id, b.id); await Store.pairs(S.players.map(p => p.id)); }
         else if (waiting()) await crowd();
         else if (!next()) await Store.finish(true);
         else await Store.goto(next().id);
