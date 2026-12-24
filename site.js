@@ -1,14 +1,14 @@
 // Обычный сайт: те же claude.use("db" | "assets" | "user" | "tts" | "links"), но поверх Supabase.
 // Адрес и открытый ключ базы лежат в site-config.js. Доступ дают ссылки: #i=приглашение, #me=личная, #admin=ведущий.
 {
-  const { url, key } = window.PAB_SITE, mem = {};
+  const { url, key, open } = window.PAB_SITE, mem = {};
   const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem("pab-" + k) || mem[k]; localStorage.setItem("pab-" + k, v); } catch { if (v === undefined) return mem[k]; } mem[k] = v; };
   const rnd = () => [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");
-  const word = /^#[a-z]{4,20}$/i.test(location.hash) ? location.hash.slice(1).toLowerCase() : ""; // короткое приглашение: #слово
-  const q = new URLSearchParams(word ? "i=" + word : location.hash.slice(1));
+  const q = new URLSearchParams(location.hash.slice(1));
   if (q.get("admin")) { keep("key", q.get("admin")); keep("token", q.get("admin")); keep("boss", "1"); } // у ведущего персонаж привязан к его же ссылке
   else if (q.get("me")) { keep("key", ""); keep("token", q.get("me")); keep("boss", ""); }
   else if (q.get("i") && !keep("boss")) keep("key", q.get("i"));
+  if (open && !keep("boss")) keep("key", open); // открытый вход: хватает адреса сайта, код приглашения лежит в site-config.js
   if (["admin", "me", "i"].some(k => q.get(k))) history.replaceState(null, "", location.pathname);
   if (!keep("token")) keep("token", rnd());
   const who = () => ({ p_key: keep("key") || "", p_token: keep("token") });
@@ -60,7 +60,7 @@
   const links = {
     mine: async () => link((boss ? "admin=" : "me=") + keep("token")),
     of: async id => id === me ? links.mine() : link("me=" + (await rpc("pab_link", { p_id: id })).token),
-    invite: async () => { const { invite: i } = await rpc("pab_link", {}); return link(/^[a-z]{4,20}$/.test(i) ? i : "i=" + i); },
+    invite: async () => open ? location.origin + location.pathname : link("i=" + (await rpc("pab_link", {})).invite),
   };
   const tts = window.speechSynthesis && { speak: (t, o) => new Promise(r => { const u = new SpeechSynthesisUtterance(t); u.lang = ({ ru: "ru-RU", ka: "ka-GE" })[o?.language] || "en-GB"; u.onend = u.onerror = r; speechSynthesis.speak(u); }), stop: () => speechSynthesis.cancel() };
   const caps = { assets, links, tts, user: { id: async () => me, isOwner: async () => boss, can: async () => true } };
