@@ -324,7 +324,7 @@ setInterval(() => S && tab === "now" && !S.started && renderNow(), 20000);
 function dots(p) { return `<div class="dots" aria-hidden="true">${S.bars.filter(b => !b.reserve && !b.out).map(b => { const m = p.marks[b.id]; return `<i class="${m?.photos ? "d" : m?.arrived_at ? "h" : ""} ${m?.result === "fail" ? "f" : ""}"></i>`; }).join("")}</div>`; }
 function renderPeople() {
   const L = [...S.players].sort((a, b) => S.drunk(b) - S.drunk(a) || S.fines(a) - S.fines(b));
-  put("people", `<div><h2>${T("Компания")}</h2>${L.length ? `<ul class="list">${L.map(p => `<li>${av(p, "button", `data-a="person" data-id="${p.id}" aria-label="${h(p.name)}"`)}<div class="t"><b>${h(p.name)}</b>${dots(p)}<span class="soft">${T("Ачивки: {0} из {1}", Object.keys(p.ach).length, Look.ACH.length)}</span></div><div class="score">${S.drunk(p)}<small>${S.fines(p) ? `${T.n(S.fines(p), "штраф", "штрафа", "штрафов")}` : ""}</small></div></li>`).join("")}</ul><p class="soft mt">${T("Число справа: бары с фото. Зелёный: выпито, жёлтый: на месте, красная рамка: штраф.")}</p>` : `<p>${T("Список пока пуст.")}</p>`}
+  put("people", `<div><h2>${T("Компания")}</h2>${L.length ? `<ul class="list">${L.map(p => `<li>${av(p, "button", `data-a="person" data-id="${p.id}" aria-label="${h(p.name)}"`)}<div class="t"><b>${h(p.name)}</b>${dots(p)}<span class="soft">${T("Ачивки: {0} из {1}", Object.keys(p.ach).length, Look.ACH.length)}</span>${boss() ? `<br><button class="sm" style="margin-top:6px" data-a="pdel" data-id="${p.id}">${T("Удалить")}</button>` : ""}</div><div class="score">${S.drunk(p)}<small>${S.fines(p) ? `${T.n(S.fines(p), "штраф", "штрафа", "штрафов")}` : ""}</small></div></li>`).join("")}</ul><p class="soft mt">${T("Число справа: бары с фото. Зелёный: выпито, жёлтый: на месте, красная рамка: штраф.")}</p>` : `<p>${T("Список пока пуст.")}</p>`}
     <div class="row mt">${!S.me && Store.canWrite ? `<button class="go" data-a="join">${T("Записаться")}</button>` : ""}${boss() ? `<button data-a="guest">${T(Store.links ? "Добавить человека" : "Добавить человека без Claude")}</button>` : ""}</div></div>`);
 }
 function person(id) {
@@ -450,7 +450,7 @@ function renderDesk() {
       ${c && !S.game.finished_at && !c.arrived_at && !c.finish && c.challenge_id ? `<button data-a="spin">${T("Перекрутить")}</button>` : ""}${c?.food && c.pairs && !S.game.finished_at ? `<button data-a="draw">${T("Раздать заново")}</button>` : ""}${c && !c.food && !S.game.finished_at ? `<button data-a="assign">${T("Выбрать задание вручную")}</button>` : ""}${c?.arrived_at && !S.game.finished_at ? `<button data-a="unarrive">${T("Отменить «пришли»")}</button>` : ""}${c && !S.game.finished_at && S.next ? `<button data-a="finish">${T("Закончить вечер")}</button>` : ""}${S.game.finished_at ? `<button data-a="unfinish">${T("Вернуть вечер")}</button>` : ""}</div></div>
     ${c && ch ? `<div><h2>${T("Судейство")}: ${spinning ? "…" : h(chT(ch))}</h2><ul class="list">${S.players.map(p => { const r = p.marks[c.id]?.result; return `<li>${av(p)}<div class="t"><b>${h(p.name)}</b><span class="soft">${h(doing(p))}</span></div><button class="sm ${r === "pass" ? "on" : ""}" data-a="mark" data-id="${p.id}" data-r="${r === "pass" ? "" : "pass"}">${T("Зачёт")}</button><button class="sm ${r === "fail" ? "bad" : ""}" data-a="mark" data-id="${p.id}" data-r="${r === "fail" ? "" : "fail"}">${T("Чача")}</button></li>`; }).join("") || `<li>${T("Пока никого нет")}</li>`}</ul></div>` : ""}
     <div><details id="dch"><summary>${T("Задания: на барабане ещё {0}", left)}</summary><button class="mt" data-a="chadd">${T("Добавить задание")}</button><ul class="list mt">${S.challenges.map(x => `<li><label class="chk"><input type="checkbox" data-c="chen" data-id="${x.id}" ${x.enabled ? "checked" : ""} aria-label="${T("На барабане")}: ${h(chT(x))}"></label><button class="thumb" data-a="chinfo" data-id="${x.id}" aria-label="${h(chT(x))}">${artImg(x)}</button><div class="t"><b>${h(chT(x))}</b><span class="soft">${used.has(x.id) ? T("Уже выпало. ") : ""}${x.pin === "first" ? T("Всегда в первом баре. ") : x.pin === "last" ? T("Всегда на финише. ") : x.pin === "3-4" ? T("В третьем или четвёртом баре. ") : ""}${h(chB(x))}</span></div><button class="sm" data-a="chedit" data-id="${x.id}">${T("Изменить")}</button></li>`).join("")}</ul></details></div>
-    <div><details id="dset"><summary>${T("Настройки и репетиция")}</summary><div class="row mt">${Store.links && !TestMode.on ? `<button class="go" data-a="invite">${T("Ссылка для друзей")}</button>` : ""}<button data-a="baradd">${T("Добавить бар")}</button><button data-a="guest">${T(Store.links ? "Добавить человека" : "Добавить человека без Claude")}</button><button data-a="when">${T("Время старта и число баров")}</button><button data-a="reset">${T("Сбросить ход вечера")}</button>${TestMode.on ? "" : `<button class="go" data-a="tstart">${T("Тестовый режим")}</button>`}</div><p class="soft mt">${T("Порядок баров меняется на карте: открой бар и нажми «Раньше» или «Позже».")}</p></details></div>`);
+    <div><details id="dset"><summary>${T("Настройки и репетиция")}</summary><div class="row mt">${Store.links && !TestMode.on ? `<button class="go" data-a="invite">${T("Ссылка для друзей")}</button><button data-a="bosslink">${T("Моя ссылка ведущего")}</button>` : ""}<button data-a="baradd">${T("Добавить бар")}</button><button data-a="guest">${T(Store.links ? "Добавить человека" : "Добавить человека без Claude")}</button><button data-a="when">${T("Время старта и число баров")}</button><button data-a="reset">${T("Сбросить ход вечера")}</button>${TestMode.on ? "" : `<button class="go" data-a="tstart">${T("Тестовый режим")}</button>`}</div><p class="soft mt">${T("Порядок баров меняется на карте: открой бар и нажми «Раньше» или «Позже».")}</p></details></div>`);
   open.forEach(i => $(i) && ($(i).open = true));
 }
 
@@ -462,7 +462,7 @@ const ask = (q, yes, f) => { open(`<h2>${h(q)}</h2><button class="big bad" data-
 let busy = 0;
 async function act(f, ok) { if (busy) return; busy = 1; try { await f(); if (ok) toast(ok); return true; } catch (e) { toast(e.message || T("Не получилось")); } finally { busy = 0; } }
 const closing = async (f, ok) => { if (!await act(f, ok)) return false; $("dlg").close(); return true; };
-function go(t) { tab = t; stopPlacing(); if ($("dlg").open) $("dlg").close(); try { history.replaceState(null, "", "#" + t); } catch {} render(); scrollTo(0, Math.min(scrollY, document.querySelector("nav").offsetTop)); }
+function go(t) { tab = t; stopPlacing(); if ($("dlg").open) $("dlg").close(); try { history.replaceState(null, "", t === "desk" ? location.pathname : "#" + t); sessionStorage.setItem("pab-desk", t === "desk" ? "1" : ""); } catch {} render(); scrollTo(0, Math.min(scrollY, document.querySelector("nav").offsetTop)); }
 
 async function shrink(file, max, q) {
   const u = URL.createObjectURL(file), im = new Image(); im.src = u;
@@ -486,6 +486,7 @@ const A = {
   story: () => story(), install: () => install(), share: () => navigator.share({ files: [card.file] }).catch(e => { if (e.name !== "AbortError") toast(T("Не получилось")); }),
   psave: () => { const { id, guest, first, look } = readNames(), d = { first, look }; closing(() => id ? Store.profile(id, d) : guest ? Store.addGuest(d) : Store.join(d), id ? T("Сохранено") : guest ? T("Участник добавлен") : T("Ты в составе!")).then(saved => { if (saved && !id && !guest && Store.links && !TestMode.on) A.mylink({ id: Store.me }); }); },
   mylink: d => act(async () => { const u = await Store.links.of(d.id), own = d.id === Store.me; linkDialog(own ? T("Твоя личная ссылка") : T("Личная ссылка: {0}", S.players.find(p => p.id === d.id)?.name), own ? T("Сохрани её себе, например в «Избранное» в Telegram. По ней ты вернёшься к своему персонажу с любого телефона. Другим не отправляй: кто её откроет, будет играть за тебя.") : T("Отправь её только этому человеку: по ней он попадёт к своему персонажу."), u); }),
+  bosslink: () => act(async () => linkDialog(T("Моя ссылка ведущего"), T("Открывает «Пульт» на любом устройстве. Никому её не отправляй."), await Store.links.mine())),
   invite: () => act(async () => linkDialog(T("Ссылка для друзей"), T("Отправь её в общий чат. Каждый откроет, создаст персонажа и появится на карте."), await Store.links.invite())),
   copy: async () => { const i = $("mylink"); try { await navigator.clipboard.writeText(i.value); } catch { i.select(); document.execCommand("copy"); } $("copied").textContent = T("Скопировано"); },
   share: () => navigator.share({ title: T("12 баров СМА"), url: $("mylink").value }).catch(() => {}),
@@ -502,7 +503,7 @@ const A = {
   fit: () => map.fitBounds(S.bars.filter(b => !b.reserve).map(b => [b.lat, b.lng]), { paddingTopLeft: [28, 64], paddingBottomRight: [28, 28] }),
   crew: toCrew, chinfo: d => { if (!spinning) chInfo(d.id); }, person: d => person(d.id), pic: d => pic(d.id, d.f), bar: d => barInfo(d.id),
   picdel: d => ask(T("Удалить это фото?"), T("Удалить"), () => act(() => Store.photoDelete(S.players.find(p => p.id === d.id).photos.find(f => f.id === d.f)), T("Фото удалено"))),
-  pdel: d => ask(T("Удалить участника {0} со всеми отметками?", S.players.find(p => p.id === d.id)?.name), T("Удалить"), () => act(() => Store.playerDelete(d.id))),
+  pdel: d => ask(T("Удалить участника {0} со всеми отметками?", S.players.find(p => p.id === d.id)?.name), T("Удалить"), () => act(() => Store.playerDelete(d.id), T("Участник удалён"))),
   checkin: d => act(() => Store.checkin(d.id, S.cur.id, d.on === "1")), shot: d => act(() => Store.shot(d.id, S.cur.id), T("Штраф закрыт")),
   photo: d => { if (!Store.canPhoto) return toast(T("Загружать фото могут только приглашённые редакторы")); fileFor = { id: d.id, bar: S.cur.id }; $("file").click(); },
   status: d => act(() => Store.status(d.id, S.players.find(p => p.id === d.id).status === d.s ? "" : d.s)),
@@ -582,7 +583,9 @@ function render() {
   if (back) { const d = back; back = null; if (!$("dlg").open) profile(d.id, d.guest, d); }
   newAch();
 }
-const hash = location.hash.slice(1); if (TABS.some(t => t[0] === hash)) tab = hash;
+const hash = location.hash.slice(1); if (TABS.some(t => t[0] === hash)) tab = hash; // «Пульт» в адресе не виден: открывает его только секретная ссылка ведущего
+if (hash === "desk") history.replaceState(null, "", location.pathname);
+try { if (!hash && sessionStorage.getItem("pab-desk")) tab = "desk"; } catch {}
 window.claude?.hot?.snapshot?.(() => ({ tab, draft: readNames() }));
 window.claude?.hot?.ready?.(d => { if (TABS.some(t => t[0] === d?.tab)) { tab = d.tab; render(); } back = d?.draft; });
 setLang();
