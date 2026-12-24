@@ -26,7 +26,7 @@
   window.TestMode = {
     on: false,
     start() {
-      const players = Object.fromEntries(NAMES.map(([first, last], i) => ["bot" + i, { first: T(first), last: T(last), name: T(first) + " " + T(last), look: Look.random(), status: "", hang: null, created_at: iso(-6e5 + i * 6e4), arr: {}, shot: {}, photos: {} }]));
+      const players = Object.fromEntries(NAMES.map(([first], i) => ["bot" + i, { first: T(first), name: T(first), look: Look.random(), status: "", hang: null, created_at: iso(-6e5 + i * 6e4), arr: {}, shot: {}, photos: {} }]));
       Store.sandbox(players); this.on = true;
     },
     stop() { Store.sandbox(null); this.on = false; },

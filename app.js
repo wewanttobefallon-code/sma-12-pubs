@@ -31,6 +31,10 @@ const barNo = b => S.bars.filter(x => !x.reserve).indexOf(b) + 1;
 const nextBar = () => S.next;
 const barTag = b => b.finish ? "★" : b.reserve ? "+" : barNo(b);
 const gmaps = b => `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${b.lat},${b.lng}`;
+// весь маршрут: Google берёт в одну ссылку не больше девяти точек по пути, поэтому делим на части внахлёст
+const routeLinks = () => { const L = S.bars.filter(b => !b.reserve), at = b => b.lat + "," + b.lng, out = [], n = L.length > 11 ? Math.ceil((L.length - 1) / Math.ceil((L.length - 1) / 6)) : 10;
+  for (let i = 0; i < L.length - 1; i += n) { const p = L.slice(i, i + n + 1), last = p.at(-1); out.push(`<a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=walking&amp;origin=${at(p[0])}&amp;destination=${at(last)}&amp;waypoints=${p.slice(1, -1).map(at).join("%7C")}">${last.finish ? T("{0} и до финиша", barNo(p[0])) : T("Бары {0}–{1}", barNo(p[0]), barNo(last))}</a>`); }
+  return out.length ? `<p class="soft mt">${T("Маршрут пешком в Google Картах")}</p><div class="row">${out.join("")}</div>` : ""; };
 function doing(p) {
   const c = S.cur, m = c && p.marks[c.id];
   if (p.status && (!c?.goto_at || p.status_at > c.goto_at)) return T(p.status);
@@ -86,7 +90,7 @@ function mainStep() { // следующий шаг ведущего
 }
 function renderNow() {
   const c = S.cur, me = S.me, end = S.game.finished_at;
-  if (end) put("stage", `<h2>We survived SMA 12 Pabs in Tbilisi</h2><p>${T("Пройдено {0}. Спасибо всем, кто дошёл, и отдельно тем, кто не дошёл.", T.n(S.doneCount, "бар", "бара", "баров"))}</p>`);
+  if (end) put("stage", `<h2>We survived 12 Pabs of SMA in Tbilisi</h2><p>${T("Пройдено {0}. Спасибо всем, кто дошёл, и отдельно тем, кто не дошёл.", T.n(S.doneCount, "бар", "бара", "баров"))}</p>`);
   else if (!c) {
     const left = new Date(S.game.starts_at) - Date.now(), d = Math.floor(left / 864e5), hr = Math.floor(left / 36e5) % 24, mi = Math.floor(left / 6e4) % 60;
     put("stage", `<p class="soft">${left > 0 ? T("До старта") : T("Пора")}</p><p class="name">${left > 0 ? (d ? T.n(d, "день", "дня", "дней") + " " : "") + T("{0} ч {1} мин", hr, mi) : T("Собираемся!")}</p>
@@ -101,12 +105,13 @@ function renderNow() {
   renderChallenges(); renderMap(); renderCrew();
   $("now").classList.toggle("new", !me);
   if (!me) {
-    put("mine", Store.canWrite ? `<div class="hello">${full(helloLook)}<div><h2>${T("Собери своего персонажа")}</h2><p>${T("Имя, второе имя и новогодний образ. Новые вещи открываются за ачивки.")}</p></div></div><button class="big mt" data-a="join">${T("Записаться")}</button>`
+    put("mine", Store.canWrite ? `<div class="hello">${full(helloLook)}<div><h2>${T("Собери своего персонажа")}</h2><p>${T("Имя и новогодний образ. Новые вещи открываются за ачивки.")}</p></div></div><button class="big mt" data-a="join">${T("Записаться")}</button>`
       : `<h2>${T("Ты в режиме зрителя")}</h2><p>${T("Видно всё, но записаться пока нельзя. Попроси Никиту пригласить тебя в редакторы страницы или добавить вручную.")}</p>`);
-  } else put("mine", c && !end ? actions(me) : `<div class="row">${av(me)}<div class="grow"><h3>${T("{0}, ты в составе", h(me.first))}</h3><p class="soft">${end ? T("Пиво: {0}, штрафы: {1}", S.drunk(me), S.fines(me)) : T("Ачивки: {0} из {1}", Object.keys(me.ach).length, Look.ACH.length)}</p></div><button data-a="edit" data-id="${me.id}">${T("Персонаж")}</button></div>${S.started && !end ? hangBtn(me) : ""}`);
+  } else put("mine", c && !end ? actions(me) + storyBtn() : `<div class="row">${av(me)}<div class="grow"><h3>${T("{0}, ты в составе", h(me.first))}</h3><p class="soft">${end ? T("Пиво: {0}, штрафы: {1}", S.drunk(me), S.fines(me)) : T("Ачивки: {0} из {1}", Object.keys(me.ach).length, Look.ACH.length)}</p></div><button data-a="edit" data-id="${me.id}">${T("Персонаж")}</button></div>${S.started && !end ? hangBtn(me) : ""}${storyBtn()}`);
 
   const ev = shown().slice(0, 3);
-  put("last", ev.length ? `<h2>${T("В эфире")}</h2>${ev.map(e => `<div class="say"><p>${h(e.line)}</p><time>${hm(e.at)}</time></div>`).join("")}<button data-a="tab" data-id="live">${T("Весь эфир")}</button>` : "");
+  put("last", `<div class="cmt">${full(CMT, 108)}<div><h2>${T("Комментатор")}</h2><p>${ev[0] ? h(ev[0].line) : T("Раз, раз. Микрофон работает, пиво пока нет. Жду первых участников.")}</p></div></div>${ev.slice(1).map(e => `<div class="say"><p>${h(e.line)}</p><time>${hm(e.at)}</time></div>`).join("")}<div class="row mt"><button data-a="tab" data-id="live">${T("Весь эфир")}</button>${tts ? `<button data-a="voice" class="${voiceOn ? "on" : ""}">${voiceOn ? T("Выключить голос") : T("Читать вслух")}</button>` : ""}</div>`);
+  put("install", Store.links && !TestMode.on && !standalone ? `<button style="width:100%" data-a="install">${T("Иконка на экран телефона")}</button>` : "");
 }
 function renderChallenges() { // картинки рисуются, только когда список открыт
   if (!$("allch").open) return;
@@ -202,13 +207,13 @@ function renderMap() {
   Scene.set(el.querySelector("canvas"), { inside, people: S.hanging.map(p => ({ id: p.id, name: p.short, look: p.look, me: p.id === Store.me, beer: !!(inside && p.marks[bar.id]?.photos) })) });
   if (map._at !== S.here?.at) { map._at = S.here?.at; toCrew(); }
   put("mapctl", `<button class="sm" data-a="fit">${T("Весь маршрут")}</button><button class="sm" data-a="crew">${T("Где все")}</button>`);
-  put("mapbtns", boss() ? `<button class="big" data-a="us">${T("Отметить, где мы")}</button>` : "");
+  put("mapbtns", (boss() ? `<button class="big" data-a="us">${T("Отметить, где мы")}</button>` : "") + routeLinks());
 }
 function renderWay() {
   const route = S.bars.filter(b => !b.reserve);
   put("where", S.players.length ? `<h2>${T("Кто где и чем занят")}</h2><ul class="list">${S.players.map(p => `<li>${av(p)}<div class="t"><b>${h(p.name)}</b><span class="soft">${h(doing(p))}</span></div><button class="sm" data-a="person" data-id="${p.id}">${T("Открыть")}</button></li>`).join("")}</ul>` : "");
   const res = S.bars.filter(b => b.reserve), li = b => `<li><span class="num ${b.id === S.game.current ? "cur" : b.done_at ? "done" : b.reserve ? "res" : ""}">${b.done_at ? "✓" : barTag(b)}</span><div class="t"><b>${h(b.name)}</b><span class="soft">${b.arrived_at ? T("Были в {0}", hm(b.arrived_at)) : h(T(b.note))}</span></div><button class="sm" data-a="bar" data-id="${b.id}">${T("Открыть")}</button></li>`;
-  put("route", `<h2>${T("Маршрут")}</h2>${boss() ? `<button data-a="baradd">${T("Добавить бар")}</button>` : ""}<ul class="list">${route.map(li).join("")}</ul>${res.length ? `<h2 class="mt">${T("Запасные бары")}</h2><ul class="list">${res.map(li).join("")}</ul>` : ""}`);
+  put("route", `<h2>${T("Маршрут")}</h2>${routeLinks()}${boss() ? `<button data-a="baradd">${T("Добавить бар")}</button>` : ""}<ul class="list">${route.map(li).join("")}</ul>${res.length ? `<h2 class="mt">${T("Запасные бары")}</h2><ul class="list">${res.map(li).join("")}</ul>` : ""}`);
 }
 
 // ---------- эфир ----------
@@ -271,6 +276,28 @@ function pic(pid, fid) {
   const p = S.players.find(x => x.id === pid), f = p?.photos.find(x => x.id === fid); if (!f) return $("dlg").close();
   open(`<img class="full" alt="${T("Фото: {0}", h(p.name))}" src="${h(Store.url(f.full))}"><p class="mt"><b>${h(p.name)}</b>, ${h(S.bar[f.bar]?.name)}, ${hm(f.at)}</p>${boss() || pid === Store.me ? `<button class="mt" data-a="picdel" data-id="${pid}" data-f="${fid}">${T("Удалить фото")}</button>` : ""}`, () => pic(pid, fid));
 }
+// ---------- карточка для сторис ----------
+const storyBtn = () => `<button class="mt" style="width:100%" data-a="story">${T("Карточка для сторис")}</button>`;
+const CMT = { ...Look.BASE, head: "muffs", top: "tux", cloth: 2, hair: "side", hairc: 1, face: "happy", hand: "mic" }; // комментатор
+const standalone = navigator.standalone || matchMedia("(display-mode:standalone)").matches;
+// у иконки на айфоне своя память, поэтому перед сохранением в адрес возвращается личная ссылка
+async function install() {
+  if (S.me || boss()) try { history.replaceState(null, "", new URL(await Store.links.mine()).hash); } catch { return toast(T("Нет связи. Попробуй ещё раз")); }
+  open(`<div class="row"><img src="icon-180.png" width="72" height="72" alt="" style="border-radius:16px"><h2 class="grow" style="margin:0">${T("Иконка на экран телефона")}</h2></div>${S.me || boss() ? "" : `<p class="mt"><b>${T("Сначала запишись, чтобы иконка открывала твоего персонажа.")}</b></p>`}<h3 class="mt">iPhone, Safari</h3><ol><li>${T("Закрой это окно и нажми «Поделиться» внизу экрана.")}</li><li>${T("Выбери «На экран „Домой“».")}</li><li>${T("Нажми «Добавить».")}</li></ol><h3 class="mt">Android, Chrome</h3><p>${T("Меню с тремя точками, затем «Добавить на главный экран».")}</p>`);
+}
+let card = null; // {url, file}
+const whenText = short => { const t = new Date(S.game.starts_at || "2026-12-26T17:00:00+04:00"); let s = t.toLocaleString(T.locale, { ...(short ? {} : { weekday: "long", hour: "2-digit", minute: "2-digit" }), day: "numeric", month: "long", timeZone: "Asia/Tbilisi" }).replace(/ (в|at) /, ", "); if (T.lang === "ka") for (const [k, v] of Object.entries(PAB_KA.dates)) s = s.replace(k, v); return T.lang === "ka" ? s : s[0].toUpperCase() + s.slice(1); };
+async function story() {
+  if (!S.me) return;
+  open(`<h2>${T("Карточка для сторис")}</h2><p class="soft">${T("Рисую…")}</p>`);
+  try {
+    const r = await Story.make(S.me, S, whenText(true)); if (!$("dlg").open) return;
+    if (card) URL.revokeObjectURL(card.url);
+    card = { url: URL.createObjectURL(r.blob), file: r.file };
+    const can = !!navigator.canShare?.({ files: [r.file] });
+    open(`<h2>${T("Карточка для сторис")}</h2><img class="story" alt="${T("Мой вечер: бары {0}, пиво {1}, штрафы {2}", r.facts.bars, r.facts.beer, r.facts.fines)}" src="${card.url}">${can ? `<button class="big mt" data-a="share">${T("Поделиться")}</button>` : ""}<a class="btn mt ${can ? "" : "big"}" style="width:100%" download="sma-12-pubs.png" href="${card.url}">${T("Сохранить картинку")}</a>`);
+  } catch { $("dlg").close(); toast(T("Не получилось")); }
+}
 const helloLook = Look.random();
 function profile(id, guest, from) {
   const p = S.players.find(x => x.id === id), edit = !!p;
@@ -278,9 +305,9 @@ function profile(id, guest, from) {
   open(makerHTML(edit ? T("Имя и персонаж") : T("Новый участник"), edit ? T("Сохранить") : T("Добавить")));
   paintMaker();
 }
-const newDraft = (id, guest, p) => ({ id: id || null, guest: !!guest, first: p?.first || "", last: p?.last || "", look: { ...(p?.look || (guest ? Look.random() : helloLook)) }, ach: p?.ach || {}, cat: "head" });
+const newDraft = (id, guest, p) => ({ id: id || null, guest: !!guest, first: p?.first || "", look: { ...(p?.look || (guest ? Look.random() : helloLook)) }, ach: p?.ach || {}, cat: "head" });
 const makerHTML = (title, button) => `<h2>${title}</h2>
-    <div class="maker"><div id="mk"></div><div><label>${T("Имя")}<input id="pfirst" maxlength="20" autocomplete="given-name" value="${h(draft.first)}"></label><label>${T("Второе имя")}<input id="plast" maxlength="20" autocomplete="off" placeholder="${T("Фамилия или прозвище")}" value="${h(draft.last)}"></label></div></div>
+    <div class="maker"><div id="mk"></div><div><label>${T("Как тебя называть")}<input id="pfirst" maxlength="20" autocomplete="nickname" value="${h(draft.first)}"></label></div></div>
     <div id="mkcats" class="cats"></div><div id="mkcols"></div><div id="mkgrid" class="items"></div>
     <button class="big mt" data-a="psave">${button}</button>`;
 // плашка тестового режима: видна на всех экранах
@@ -314,7 +341,7 @@ function paintMaker() {
   put("mkgrid", Look.ITEMS[d.cat].map(([k, n, a]) => { const lock = a && !d.ach[a], A = a && Look.ACH.find(x => x.id === a);
     return `<button class="item ${L[d.cat] === k ? "on" : ""} ${lock ? "lock" : ""}" data-a="mkitem" data-v="${k}">${full({ ...L, [d.cat]: k }, 81)}<b>${T(n)}</b>${A ? `<small>${lock ? h(chB(A)) : T("За ачивку")}</small>` : ""}</button>`; }).join(""));
 }
-function readNames() { if (draft && $("pfirst")) { draft.first = $("pfirst").value; draft.last = $("plast").value; } return draft; }
+function readNames() { if (draft && $("pfirst")) draft.first = $("pfirst").value; return draft; }
 
 // новая ачивка: окно показывается один раз, вещь можно сразу надеть
 let muted = false;
@@ -390,7 +417,8 @@ const A = {
   join: () => { skipped = false; render(); scrollTo(0, 0); }, skip: () => { skipped = true; render(); scrollTo(0, 0); }, guest: () => profile(null, true), edit: d => profile(d.id),
   mkcat: d => { draft.cat = d.v; paintMaker(); }, mkcol: d => { draft.look[d.k] = +d.v; paintMaker(); }, mkrnd: () => { draft.look = Look.random(); paintMaker(); },
   mkitem: d => { const a = Look.ITEMS[draft.cat].find(x => x[0] === d.v)[2]; if (a && !draft.ach[a]) return toast(T("Откроется за ачивку: {0}", chB(Look.ACH.find(x => x.id === a)))); draft.look[draft.cat] = d.v; paintMaker(); },
-  psave: () => { const { id, guest, first, last, look } = readNames(), d = { first, last, look }; closing(() => id ? Store.profile(id, d) : guest ? Store.addGuest(d) : Store.join(d), id ? T("Сохранено") : guest ? T("Участник добавлен") : T("Ты в составе!")).then(saved => { if (saved && !id && !guest && Store.links && !TestMode.on) A.mylink({ id: Store.me }); }); },
+  story: () => story(), install: () => install(), share: () => navigator.share({ files: [card.file] }).catch(e => { if (e.name !== "AbortError") toast(T("Не получилось")); }),
+  psave: () => { const { id, guest, first, look } = readNames(), d = { first, look }; closing(() => id ? Store.profile(id, d) : guest ? Store.addGuest(d) : Store.join(d), id ? T("Сохранено") : guest ? T("Участник добавлен") : T("Ты в составе!")).then(saved => { if (saved && !id && !guest && Store.links && !TestMode.on) A.mylink({ id: Store.me }); }); },
   mylink: d => act(async () => { const u = await Store.links.of(d.id), own = d.id === Store.me; linkDialog(own ? T("Твоя личная ссылка") : T("Личная ссылка: {0}", S.players.find(p => p.id === d.id)?.name), own ? T("Сохрани её себе, например в «Избранное» в Telegram. По ней ты вернёшься к своему персонажу с любого телефона. Другим не отправляй: кто её откроет, будет играть за тебя.") : T("Отправь её только этому человеку: по ней он попадёт к своему персонажу."), u); }),
   invite: () => act(async () => linkDialog(T("Ссылка для друзей"), T("Отправь её в общий чат. Каждый откроет, создаст персонажа и появится на карте."), await Store.links.invite())),
   copy: async () => { const i = $("mylink"); try { await navigator.clipboard.writeText(i.value); } catch { i.select(); document.execCommand("copy"); } $("copied").textContent = T("Скопировано"); },

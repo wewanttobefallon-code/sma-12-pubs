@@ -130,3 +130,6 @@ dialog{border:1.5px solid var(--ink)}
 .chg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px}.chg button{flex-direction:column;justify-content:flex-start;padding:6px;background:#fff;font-size:14px}.chg .art{border-radius:8px}.chg .was .art{filter:grayscale(1);opacity:.5}
 .thumb{padding:0;min-height:0;border:0;background:none;flex:none}.thumb .art{width:64px;border-radius:6px}
 #lang button{min-width:40px;padding:0 8px}
+
+.story{display:block;width:min(100%,46vh);margin:0 auto;border-radius:14px}
+.cmt{display:flex;gap:14px;align-items:center;margin-bottom:12px}.cmt>div{flex:1;min-width:0}.cmt h2{margin:0 0 4px}.cmt p{margin:0;font-weight:600}

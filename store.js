@@ -36,7 +36,7 @@
       return { ...p, first: p.first || p.name, photos, marks };
     }).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
     for (const p of S.players) {
-      p.short = p.first + (p.last && S.players.some(q => q !== p && q.first.toLowerCase() === p.first.toLowerCase()) ? " " + [...p.last][0] + "." : "");
+      p.short = p.first;
       p.ach = Look.earned(p, S.players, raw.judge[p.id]?.gifts);
       p.look = Look.clean(p.look, p.ach);
     }
@@ -92,15 +92,14 @@
   const upd = (path, d) => run(path, r => r.update(d)), set = (path, d) => run(path, r => r.set(d)), del = path => run(path, r => r.delete());
   const need = (v, m) => { if (!v) throw new Error(m); };
   const pick = a => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length];
-  const names = (first, last, self) => {
-    [first, last] = [first, last].map(x => String(x || "").replace(/\s+/g, " ").trim());
+  const names = (first, self) => {
+    first = String(first || "").replace(/\s+/g, " ").trim();
     need(first && first.length <= 20, T("Имя должно быть от 1 до 20 символов"));
-    need(last && last.length <= 20, T("Второе имя должно быть от 1 до 20 символов"));
-    const n = first + " " + last;
+    const n = first;
     need(!Store.state.players.some(p => p.id !== self && p.name.toLowerCase() === n.toLowerCase()), T("Имя «{0}» уже занято", n));
-    return { first, last, name: n };
+    return { first, name: n };
   };
-  const fresh = (d, self) => ({ ...names(d.first, d.last, self), look: d.look, status: "", hang: null, created_at: now(), arr: {}, shot: {}, photos: {} });
+  const fresh = (d, self) => ({ ...names(d.first, self), look: d.look, status: "", hang: null, created_at: now(), arr: {}, shot: {}, photos: {} });
 
   Object.assign(Store, {
     onChange: f => subs.add(f),
@@ -135,7 +134,7 @@
     // ---- участник (id: кто; владелец может действовать за других) ----
     async join(d) { return set("players/" + Store.me, fresh(d, Store.me)); },
     async addGuest(d) { return set("players/g_" + rid(), fresh(d)); },
-    async profile(id, d) { return upd("players/" + id, d.first != null ? { ...d, ...names(d.first, d.last, id) } : d); },
+    async profile(id, d) { return upd("players/" + id, d.first != null ? { ...d, ...names(d.first, id) } : d); },
     hang: (id, on) => upd("players/" + id, { hang: on, hang_at: now(), lat: null, lng: null, loc_at: null }),
     status: (id, status) => upd("players/" + id, { status: String(status).trim().slice(0, 40), status_at: now() }),
     checkin(id, bar, on = true) {
