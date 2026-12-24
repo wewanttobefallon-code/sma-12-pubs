@@ -114,7 +114,7 @@ function drawDialog() {
 const longest = (a, f, n = 6) => [...a].sort((x, y) => f(y) - f(x)).slice(0, n);
 function renderNow() {
   const c = S.cur, me = S.me, end = S.game.finished_at;
-  if (end) put("stage", `<h2>We survived 12 Pabs of SMA in Tbilisi</h2><p>${T("Пройдено {0}. Спасибо всем, кто дошёл, и отдельно тем, кто не дошёл.", T.n(S.doneCount, "бар", "бара", "баров"))}</p>`);
+  if (end) put("stage", `<h2>We survived 12 Pubs of SMA in Tbilisi</h2><p>${T("Пройдено {0}. Спасибо всем, кто дошёл, и отдельно тем, кто не дошёл.", T.n(S.doneCount, "бар", "бара", "баров"))}</p>`);
   else if (!c) {
     const left = new Date(S.game.starts_at) - Date.now(), d = Math.floor(left / 864e5), hr = Math.floor(left / 36e5) % 24, mi = Math.floor(left / 6e4) % 60;
     put("stage", `<p class="soft">${left > 0 ? T("До старта") : T("Пора")}</p><p class="name">${left > 0 ? (d ? T.n(d, "день", "дня", "дней") + " " : "") + T("{0} ч {1} мин", hr, mi) : T("Собираемся!")}</p>

@@ -2,7 +2,7 @@
 {
   const EN = {
     // сейчас
-    "12 баров СМА": "12 Pabs of SMA", "Разделы": "Sections", "Загружаю игру…": "Loading the game…", "Барабан с заданиями": "Challenge wheel",
+    "12 баров СМА": "12 Pubs of SMA", "Разделы": "Sections", "Загружаю игру…": "Loading the game…", "Барабан с заданиями": "Challenge wheel",
     "Сейчас": "Now", "Карта": "Map", "Эфир": "Live", "Компания": "Crew", "Пульт": "Control",
     "Дошли до конца вечера": "Made it to the end", "Готовится к старту": "Getting ready", "Ждёт чачу": "Owes a chacha shot", "Пиво засчитано": "Beer counted", "В баре, пиво впереди": "In the bar, beer pending", "В пути": "On the way",
     "Идём в {0}": "Go to {0}", "Крутить барабан": "Spin the wheel", "Мы пришли": "We’re here", "Закончить вечер": "End the night", "Дальше: {0}": "Next: {0}",
