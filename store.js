@@ -11,7 +11,7 @@
 //                     пишет сам участник или владелец; g_... заводит владелец для тех, кто без Claude
 {
   const now = () => new Date().toISOString();
-  const rid = () => crypto.randomUUID().slice(0, 8);
+  const rid = () => [...crypto.getRandomValues(new Uint8Array(4))].map(b => b.toString(16).padStart(2, "0")).join(""); // randomUUID нет на адресе без https
   const live = { game: null, bars: {}, challenges: {}, players: {}, judge: {}, says: {}, comments: {} };
   let raw = live; // в тестовом режиме это копия в памяти, live продолжает слушать базу
   const ready = new Set(), subs = new Set();
