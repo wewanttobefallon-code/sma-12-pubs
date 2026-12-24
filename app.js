@@ -31,10 +31,8 @@ const barNo = b => S.bars.filter(x => !x.reserve).indexOf(b) + 1;
 const nextBar = () => S.next;
 const barTag = b => b.finish ? "★" : b.reserve ? "+" : barNo(b);
 const gmaps = b => `https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${b.lat},${b.lng}`;
-// весь маршрут: Google берёт в одну ссылку не больше девяти точек по пути, поэтому делим на части внахлёст
-const routeLinks = () => { const L = S.bars.filter(b => !b.reserve), at = b => b.lat + "," + b.lng, out = [], n = L.length > 11 ? Math.ceil((L.length - 1) / Math.ceil((L.length - 1) / 6)) : 10;
-  for (let i = 0; i < L.length - 1; i += n) { const p = L.slice(i, i + n + 1), last = p.at(-1); out.push(`<a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=walking&amp;origin=${at(p[0])}&amp;destination=${at(last)}&amp;waypoints=${p.slice(1, -1).map(at).join("%7C")}">${last.finish ? T("{0} и до финиша", barNo(p[0])) : T("Бары {0}–{1}", barNo(p[0]), barNo(last))}</a>`); }
-  return out.length ? `<p class="soft mt">${T("Маршрут пешком в Google Картах")}</p><div class="row">${out.join("")}</div>` : ""; };
+// весь маршрут одной ссылкой: точки идут в самом адресе, у вида с waypoints предел девять. !3e2: пешком
+const routeLink = () => { const L = S.bars.filter(b => !b.reserve); return L.length > 1 ? `<a class="btn" style="width:100%" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${L.map(b => b.lat + "," + b.lng).join("/")}/data=!4m2!4m1!3e2">${T("Весь маршрут в Google Картах")}</a>` : ""; };
 function doing(p) {
   const c = S.cur, m = c && p.marks[c.id];
   if (p.status && (!c?.goto_at || p.status_at > c.goto_at)) return T(p.status);
@@ -62,7 +60,7 @@ function wheel() {
   const b = S.cur, sp = b?.spin, first = seenSpin === undefined, fresh = sp && sp.at !== seenSpin;
   if (sp) {
     if (!fresh) return;
-    seenSpin = sp.at;
+    seenSpin = sp.at; toy = null;
     const i = sp.sectors.indexOf(sp.win), seg = 360 / sp.sectors.length, d = $("disc");
     drawWheel(sp.sectors);
     const end = -(i + .5) * seg;
@@ -73,9 +71,22 @@ function wheel() {
     setTimeout(() => { spinning = false; render(); navigator.vibrate?.(200); }, 5700);
   } else { // пока не крутили: то, что ещё осталось
     const left = onWheel(), from = S.doneCount * 5 % (left.length || 1), ids = [...left.slice(from), ...left.slice(0, from)].slice(0, 12).map(c => c.id), sig = T.lang + ids;
-    if (seenSpin === sig) return;
+    if (seenSpin === sig || toy?.run) return;
     seenSpin = sig; $("disc").classList.add("still"); $("disc").style.transform = ""; drawWheel(ids.length ? ids : ["?"]);
   }
+}
+
+// барабан для себя: крутится только на этом телефоне и ни на что не влияет; настоящее вращение ведущего его перебивает
+let toy = null; // {id, run}
+function toySpin() {
+  if (spinning || toy?.run) return;
+  const all = S.challenges.filter(c => c.enabled).map(c => c.id), left = onWheel().map(c => c.id), a = left.length > 1 ? left : all, ids = [];
+  while (a.length && ids.length < 12) ids.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]);
+  if (!ids.length) return;
+  const i = Math.floor(Math.random() * ids.length), seg = 360 / ids.length, d = $("disc"), t = toy = { id: ids[i], run: true };
+  drawWheel(ids); d.classList.add("still"); d.style.transform = "rotate(0deg)"; d.getBoundingClientRect();
+  d.classList.remove("still"); d.style.transform = `rotate(${360 * (calm ? 1 : 7) - (i + .5) * seg}deg)`;
+  render(); setTimeout(() => { if (toy !== t) return; t.run = false; render(); navigator.vibrate?.(80); }, 5700);
 }
 
 // ---------- сейчас ----------
@@ -101,7 +112,9 @@ function renderNow() {
   if (!c) put("task", `<h2>${T("Барабан ждёт")}</h2><p>${boss() ? T("Нажми «Идём в…» выше, и его можно будет крутить.") : T("Первый раз крутим по дороге в первый бар.")}</p>`);
   else put("task", spinning ? `<h2>${T("Крутится…")}</h2><p class="soft">${T("Чача затаила дыхание.")}</p>` : ch ? `${artImg(ch)}<p class="soft">${T("Задание этого бара")}</p><h2>${h(chT(ch))}</h2><p>${h(chB(ch))}</p>${boss() && c.arrived_at && !c.finish ? `<p class="soft mt">${T("Новое задание можно крутить, когда пойдёте в следующий бар.")}</p>` : ""}${boss() && !c.arrived_at && !c.finish ? `<button class="mt" data-a="spin">${T("Крутить ещё раз")}</button>` : ""}` : `<h2>${T("Барабан ждёт")}</h2><p>${boss() ? T("Крути перед входом в бар.") : T("Ведущий крутит его перед входом в бар.")}</p>${boss() ? `<button class="big mt" data-a="spin">${T("Крутить барабан")}</button>` : ""}`);
 
-  put("host", `<img alt="${T("Ведущий у барабана")}" src="${Art.host(spinning || !ch)}"><div><b>${spinning ? T("Крутится! Держите чачу.") : ch ? T("Есть такое задание!") : T("Вращайте барабан!")}</b><small>${T("На барабане ещё {0}. Прошедшие задания сюда не возвращаются.", T.n(onWheel().length, "задание", "задания", "заданий"))} ${T("Нажми на задание на барабане, чтобы прочитать, что оно значит.")}</small></div>`);
+  const mode = spinning || toy?.run ? "spin" : toy ? "toy" : ch ? "done" : "idle", fun = toy && !toy.run && S.ch[toy.id];
+  put("host", `<button data-a="host" aria-label="${T("Ведущий у барабана")}"><img alt="" src="${Art.host(mode === "spin" || mode === "idle")}"></button><div><b>${h(Host.line(mode))}</b>${fun ? `<p>${T("Тебе выпало: {0}", `<button class="link" data-a="chinfo" data-id="${toy.id}">${h(chT(fun))}</button>`)}</p>` : ""}<small>${fun ? T("Это для забавы. Задание бара выпадает только на барабане ведущего.") : T("На барабане ещё {0}. Нажми на любое, чтобы прочитать.", T.n(onWheel().length, "задание", "задания", "заданий"))}</small></div>`);
+  put("toy", !boss() || !c ? `<button style="width:100%" data-a="toy" ${mode === "spin" ? "disabled" : ""}>${T("Покрутить для себя")}</button>` : "");
   renderChallenges(); renderMap(); renderCrew();
   $("now").classList.toggle("new", !me);
   if (!me) {
@@ -207,13 +220,13 @@ function renderMap() {
   Scene.set(el.querySelector("canvas"), { inside, people: S.hanging.map(p => ({ id: p.id, name: p.short, look: p.look, me: p.id === Store.me, beer: !!(inside && p.marks[bar.id]?.photos) })) });
   if (map._at !== S.here?.at) { map._at = S.here?.at; toCrew(); }
   put("mapctl", `<button class="sm" data-a="fit">${T("Весь маршрут")}</button><button class="sm" data-a="crew">${T("Где все")}</button>`);
-  put("mapbtns", (boss() ? `<button class="big" data-a="us">${T("Отметить, где мы")}</button>` : "") + routeLinks());
+  put("mapbtns", (boss() ? `<button class="big" data-a="us">${T("Отметить, где мы")}</button>` : "") + (boss() ? `<div class="mt">${routeLink()}</div>` : routeLink()));
 }
 function renderWay() {
   const route = S.bars.filter(b => !b.reserve);
   put("where", S.players.length ? `<h2>${T("Кто где и чем занят")}</h2><ul class="list">${S.players.map(p => `<li>${av(p)}<div class="t"><b>${h(p.name)}</b><span class="soft">${h(doing(p))}</span></div><button class="sm" data-a="person" data-id="${p.id}">${T("Открыть")}</button></li>`).join("")}</ul>` : "");
   const res = S.bars.filter(b => b.reserve), li = b => `<li><span class="num ${b.id === S.game.current ? "cur" : b.done_at ? "done" : b.reserve ? "res" : ""}">${b.done_at ? "✓" : barTag(b)}</span><div class="t"><b>${h(b.name)}</b><span class="soft">${b.arrived_at ? T("Были в {0}", hm(b.arrived_at)) : h(T(b.note))}</span></div><button class="sm" data-a="bar" data-id="${b.id}">${T("Открыть")}</button></li>`;
-  put("route", `<h2>${T("Маршрут")}</h2>${routeLinks()}${boss() ? `<button data-a="baradd">${T("Добавить бар")}</button>` : ""}<ul class="list">${route.map(li).join("")}</ul>${res.length ? `<h2 class="mt">${T("Запасные бары")}</h2><ul class="list">${res.map(li).join("")}</ul>` : ""}`);
+  put("route", `<h2>${T("Маршрут")}</h2>${routeLink()}${boss() ? `<button data-a="baradd">${T("Добавить бар")}</button>` : ""}<ul class="list">${route.map(li).join("")}</ul>${res.length ? `<h2 class="mt">${T("Запасные бары")}</h2><ul class="list">${res.map(li).join("")}</ul>` : ""}`);
 }
 
 // ---------- эфир ----------
@@ -254,6 +267,7 @@ async function speak() {
 }
 setInterval(() => { commentate(); speak(); }, 2000);
 setInterval(() => S && tab === "now" && !S.started && renderNow(), 20000);
+setInterval(() => { if (S && tab === "now" && !spinning && !toy?.run && !document.hidden) { Host.next(); renderNow(); } }, 14000);
 
 // ---------- компания ----------
 function dots(p) { return `<div class="dots" aria-hidden="true">${S.bars.filter(b => !b.reserve && !b.finish).map(b => { const m = p.marks[b.id]; return `<i class="${m?.photos ? "d" : m?.arrived_at ? "h" : ""} ${m?.result === "fail" ? "f" : ""}"></i>`; }).join("")}</div>`; }
@@ -319,7 +333,7 @@ function renderTest() {
   put("testbar", `<div class="in"><p><b>${T("Тест")}.</b> ${T("В настоящую игру ничего не пишется.")}</p><div class="row">${next ? `<button class="yel" data-a="tstep" ${spinning ? "disabled" : ""}>${h(l)}</button>` : ""}<button data-a="tmore" aria-expanded="${testMore}">${testMore ? T("Скрыть") : T("Ещё")}</button><button data-a="toff">${T("Выйти")}</button></div>
     ${testMore ? `<div class="row">${next ? `<button data-a="tall" ${spinning ? "disabled" : ""}>${T("До конца вечера")}</button>` : ""}${S.me ? `<button data-a="tach">${T("Все ачивки мне")}</button><button data-a="tme">${T("Записаться заново")}</button>` : ""}<button data-a="tview">${asFriend ? T("Смотреть как ведущий") : T("Смотреть как друг")}</button><button data-a="tstart">${T("Сначала")}</button></div>` : ""}</div>`);
 }
-const testReset = () => { seenSpin = undefined; spinning = false; skipped = false; saved("test-ach-" + Store.me, "[]"); if ($("dlg").open) $("dlg").close(); };
+const testReset = () => { toy = null; seenSpin = undefined; spinning = false; skipped = false; saved("test-ach-" + Store.me, "[]"); if ($("dlg").open) $("dlg").close(); };
 // первый экран: пока человек не записан, видно только создание персонажа
 let skipped = false;
 const gate = () => !S.me && Store.canWrite && !skipped;
@@ -441,6 +455,7 @@ const A = {
   photo: d => { if (!Store.canPhoto) return toast(T("Загружать фото могут только приглашённые редакторы")); fileFor = { id: d.id, bar: S.cur.id }; $("file").click(); },
   status: d => act(() => Store.status(d.id, S.players.find(p => p.id === d.id).status === d.s ? "" : d.s)),
   goto: d => { $("dlg").close(); const f = () => act(() => Store.goto(d.id)).then(() => scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" })); S.cur && !S.cur.arrived_at && d.id !== S.cur.id ? ask(T("В бар {0} ещё не пришли. Пропустить его?", S.cur.name), T("Пропустить"), f) : f(); },
+  toy: () => toySpin(), host: () => { Host.next(); render(); },
   spin: () => { if (!spinning) act(async () => { if (tab !== "now") go("now"); await Store.spin(); $("play").scrollIntoView({ block: "center" }); }); },
   arrive: () => act(() => Store.arrive(true)), unarrive: () => act(() => Store.arrive(false)),
   finish: () => ask(T("Закончить вечер?"), T("Закончить"), () => act(() => Store.finish(true))), unfinish: () => act(() => Store.finish(false)),
