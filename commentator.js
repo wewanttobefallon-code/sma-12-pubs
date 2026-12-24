@@ -59,16 +59,16 @@
     add("finish", S.game.finished_at, "finish");
     for (const s of S.says) add("say", s.at, "say-" + s.id, { text: s.text, id: s.id });
     out.sort((a, b) => b.at - a.at);
-    const lines = T.lang === "en" ? LINES_EN : LINES;
+    const lines = { ru: LINES, en: LINES_EN, ka: PAB_KA.lines }[T.lang];
     for (const e of out) {
-      const said = S.comments[e.key], live = said && (said[T.lang] || said.ru);
+      const said = S.comments[e.key], live = said && (said[T.lang] || said.en || said.ru);
       e.said = said?.ru;
       e.live = !!live;
       e.line = e.kind === "say" ? e.text : live || fill(lines[e.kind][hash(e.key) % lines[e.kind].length], e);
     }
     return out;
   }
-  const fill = (t, e) => t.replace("{p}", e.p?.short).replace("{b}", e.b?.name).replace("{c}", e.c && (T.lang === "en" && e.c.title_en || e.c.title));
+  const fill = (t, e) => t.replace("{p}", e.p?.short).replace("{b}", e.b?.name).replace("{c}", e.c && T.f(e.c, "title"));
 
   const RU = { join: "записался новый участник", goto: "компания идёт в бар", arrive: "компания пришла в бар", spin: "барабан выбрал задание", checkin: "участник на месте", photo: "участник выпил пиво и прислал фото", pass: "участник справился с заданием", fail: "участник провалил задание, штраф: шот худшей чачи", shot: "участник выпил штрафную чачу", ach: "участник получил ачивку и новую вещь для персонажа", done: "бар пройден", finish: "вечер закончен" };
   function prompt(S, fresh, recent) {

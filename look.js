@@ -34,7 +34,7 @@
     ["lead", "Проводник", "Первая отметка на месте в 2 барах", "Pathfinder", "First to check in at 2 bars"],
     ["photo", "Фотокор", "10 фото за вечер", "Press photographer", "10 photos in one night"],
   ].map(([id, title, body, title_en, body_en]) => {
-    for (const cat in ITEMS) { const it = ITEMS[cat].find(x => x[2] === id); if (it) return { id, title, body, title_en, body_en, cat, item: it[0], itemName: it[1] }; }
+    for (const cat in ITEMS) { const it = ITEMS[cat].find(x => x[2] === id); if (it) return { id, title, body, title_en, body_en, title_ka: PAB_KA.ach[id]?.[0], body_ka: PAB_KA.ach[id]?.[1], cat, item: it[0], itemName: it[1] }; }
   });
   const BASE = { skin: 1, hairc: 0, cloth: 0, pantc: 0, head: "santa", top: "deer", hair: "short", face: "dots", beard: "none", bottom: "jeans", shoes: "boots", acc: "none", hand: "none" };
 
@@ -42,7 +42,7 @@
   function earned(p, players, gifts) {
     const M = Object.entries(p.marks), out = {}, t = a => a.map(x => new Date(x).toISOString()).sort();
     const nth = (id, a, n) => { if (a.length >= n) out[id] = a[n - 1]; };
-    const beers = t(M.filter(([, m]) => m.photos).map(([b]) => p.photos.filter(f => f.bar === b).map(f => f.at).sort()[0]));
+    const beers = t(M.filter(([, m]) => m.photos && !m.fin).map(([b]) => p.photos.filter(f => f.bar === b).map(f => f.at).sort()[0]));
     for (const n of [1, 3, 5, 7, 9, 12]) nth("b" + n, beers, n);
     const pass = t(M.filter(([, m]) => m.result === "pass").map(([, m]) => m.result_at)), fail = t(M.filter(([, m]) => m.result === "fail").map(([, m]) => m.result_at));
     nth("p1", pass, 1); nth("p5", pass, 5); nth("saint", pass.filter(x => !fail[0] || x < fail[0]), 6);

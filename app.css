@@ -1,5 +1,6 @@
 @font-face{font-family:Rubik;src:url(vendor/rubik-cyrillic-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Rubik;src:url(vendor/rubik-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:Rubik;src:url(vendor/noto-sans-georgian-georgian-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+10A0-10FF,U+1C90-1CBF,U+2D00-2D2F}
 :root{color-scheme:light;--red:#c4122f;--deep:#8d0b22;--green:#0e6a44;--yellow:#ffd035;--card:#fffaf1;--ink:#2b1115;--soft:#7a5a55;--line:#ecdccb}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -123,3 +124,9 @@ dialog{border:1.5px solid var(--ink)}
 .yel{background:var(--yellow)}
 #testbar{position:fixed;inset:auto 0 0;z-index:1500;background:var(--ink);color:#fff;padding:10px 0 12px;font-size:14px}#testbar .row{margin-top:6px;gap:6px}#testbar button{min-height:40px;padding:5px 11px;font-size:14px}#testbar .yel{flex:1;font-size:15px;min-height:44px}
 .testing main{padding-bottom:240px}.testing #toast{bottom:110px}
+/* задания и ведущий */
+.art{display:block;width:100%;border-radius:12px;border:1.5px solid var(--ink)}#task .art{margin-bottom:12px}
+#disc g{cursor:pointer}#host{display:flex;align-items:flex-end;gap:10px;margin-top:6px}#host img{width:118px;flex:none}#host div{background:#fff;border:1.5px solid var(--ink);border-radius:12px;padding:8px 12px;margin-bottom:10px}#host b,#host small{display:block}#host small{color:var(--soft);font-size:13px;line-height:1.35}
+.chg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px}.chg button{flex-direction:column;justify-content:flex-start;padding:6px;background:#fff;font-size:14px}.chg .art{border-radius:8px}.chg .was .art{filter:grayscale(1);opacity:.5}
+.thumb{padding:0;min-height:0;border:0;background:none;flex:none}.thumb .art{width:64px;border-radius:6px}
+#lang button{min-width:40px;padding:0 8px}

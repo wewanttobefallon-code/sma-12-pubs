@@ -2,8 +2,8 @@
 // поэтому переезд на свой сайт с Supabase меняет один этот файл.
 //
 // game/main           {starts_at,total,current,finished_at,spot:{lat,lng,bar,at}}   пишет только владелец; spot: где компания, ставится руками
-// bars/<id>           {name,lat,lng,note,pos,reserve,goto_at,arrived_at,done_at,challenge_id,challenge_at,spin}
-// challenges/<id>     {title,body,title_en,body_en,classic,enabled,pin,n}
+// bars/<id>           {finish: точка финиша, name,lat,lng,note,pos,reserve,goto_at,arrived_at,done_at,challenge_id,challenge_at,spin}
+// challenges/<id>     {title,body,title_en,body_en,title_ka,body_ka,classic,enabled,pin,n}
 // judge/<участник>    {r:{<бар>:{r:"pass"|"fail"|null,at}}, gifts:{<ачивка>:время|null}}   gifts: выдано ведущим
 // says/<id>           {text,at}
 // comments/<бар|all>  {<ключ события>: {ru,en}}, реплики Claude
@@ -21,7 +21,8 @@
   function build() {
     const g = raw.game || {}, list = o => Object.entries(o).map(([id, d]) => ({ id, ...d }));
     const S = { game: { total: 12, ...g } };
-    S.bars = list(raw.bars).sort((a, b) => (!!a.reserve - !!b.reserve) || a.pos - b.pos || (a.id < b.id ? -1 : 1));
+    S.bars = list(raw.bars).sort((a, b) => (!!a.reserve - !!b.reserve) || (!!a.finish - !!b.finish) || a.pos - b.pos || (a.id < b.id ? -1 : 1));
+    S.fin = S.bars.find(b => b.finish && !b.reserve); // финиш: точка после последнего бара, в счёт не идёт
     S.bar = Object.fromEntries(S.bars.map(b => [b.id, b]));
     S.challenges = list(raw.challenges).sort((a, b) => a.n - b.n);
     S.ch = Object.fromEntries(S.challenges.map(c => [c.id, c]));
@@ -30,7 +31,7 @@
       const photos = Object.entries(p.photos || {}).filter(([, f]) => f).map(([id, f]) => ({ id, ...f, player: p.id }));
       for (const b of S.bars) {
         const a = p.arr?.[b.id], r = res[b.id], n = photos.filter(f => f.bar === b.id).length;
-        if (a || r?.r || n) marks[b.id] = { arrived_at: a, result: r?.r || null, result_at: r?.at, shot_at: r?.r === "fail" && p.shot?.[b.id] > r.at ? p.shot[b.id] : null, photos: n };
+        if (a || r?.r || n) marks[b.id] = { fin: !!b.finish, arrived_at: a, result: r?.r || null, result_at: r?.at, shot_at: r?.r === "fail" && p.shot?.[b.id] > r.at ? p.shot[b.id] : null, photos: n };
       }
       return { ...p, first: p.first || p.name, photos, marks };
     }).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
@@ -50,9 +51,10 @@
     S.moving = !!S.cur && !S.cur.arrived_at && !(S.here && S.here.at > S.cur.goto_at);
     S.started = !!(S.here || S.cur);
     S.hanging = S.players.filter(p => S.here ? p.hang : p.hang !== false); // до первого бара у точки сбора стоят все, кто записался
-    S.doneCount = S.bars.filter(b => b.done_at).length;
-    S.num = S.bars.filter(b => b.done_at && b.id !== g.current).length + (S.cur ? 1 : 0);
-    S.drunk = p => Object.values(p.marks).filter(m => m.photos).length;
+    S.doneCount = S.bars.filter(b => b.done_at && !b.finish).length;
+    S.num = S.bars.filter(b => b.done_at && !b.finish && b.id !== g.current).length + (S.cur && !S.cur.finish ? 1 : 0);
+    S.next = S.cur?.finish ? null : (S.num < S.game.total && S.bars.find(b => !b.reserve && !b.finish && !b.done_at && b.id !== g.current)) || (S.fin?.done_at ? null : S.fin) || null;
+    S.drunk = p => Object.values(p.marks).filter(m => m.photos && !m.fin).length;
     S.fines = p => Object.values(p.marks).filter(m => m.result === "fail").length;
     S.me = S.players.find(p => p.id === Store.me) || null;
     Store.state = S;
@@ -161,14 +163,15 @@
     async goto(bar) {
       const { cur, game } = Store.state;
       if (cur && cur.id !== bar && cur.arrived_at && !cur.done_at) await upd("bars/" + cur.id, { done_at: now() });
-      await upd("bars/" + bar, { done_at: null, reserve: false, ...(game.current === bar ? {} : { goto_at: now() }) });
+      const toast = Store.state.bar[bar].finish && !Store.state.bar[bar].challenge_id && Store.state.challenges.find(c => c.enabled && c.pin === "last"); // на финише без барабана: общий тост
+      await upd("bars/" + bar, { done_at: null, reserve: false, ...(game.current === bar ? {} : { goto_at: now() }), ...(toast ? { challenge_id: toast.id, challenge_at: now() } : {}) });
       await upd("game/main", { current: bar, finished_at: null });
     },
     async spin() {
-      const S = Store.state, b = S.cur; need(b, T("Сначала выбери, куда идём"));
-      const before = S.bars.filter(x => x.done_at && x.id !== b.id).length;
-      const slot = before === 0 ? "first" : before === S.game.total - 1 ? "last" : null;
-      const pinned = !b.challenge_id && slot && S.challenges.find(c => c.enabled && c.pin === slot); // барабан крутится и тут, но останавливается на закреплённом
+      const S = Store.state, b = S.cur; need(b, T("Сначала выбери, куда идём")); need(!b.arrived_at || !b.challenge_id, T("Задание уже есть. Крутить можно, когда пойдёте в следующий бар"));
+      const before = S.bars.filter(x => x.done_at && !x.finish && x.id !== b.id).length;
+      const slot = before === 0 ? "first" : before === S.game.total - 1 && !S.fin ? "last" : before === 3 || before === 2 && Math.random() < .5 ? "3-4" : null;
+      const pinned = !b.challenge_id && slot && S.challenges.find(c => c.enabled && c.pin === slot && !S.bars.some(x => x.challenge_id === c.id)); // барабан крутится и тут, но останавливается на закреплённом
       const used = new Set(S.bars.map(x => x.challenge_id));
       const pool = S.challenges.filter(c => c.enabled && !c.pin && !used.has(c.id));
       need(pinned || pool.length, T("Задания закончились. Добавь новые или включи выключенные"));
@@ -201,7 +204,7 @@
       need(b.name.trim(), T("Как называется бар?")); need(Math.abs(b.lat) <= 90 && Math.abs(b.lng) <= 180, T("Поставь точку на карте"));
       const d = { name: b.name.trim().slice(0, 60), note: (b.note || "").trim().slice(0, 200), lat: b.lat, lng: b.lng };
       if (b.id) return upd("bars/" + b.id, d);
-      return set("bars/b_" + rid(), { ...d, reserve: !!b.reserve, pos: Math.max(0, ...Store.state.bars.map(x => x.pos)) + 1, goto_at: null, arrived_at: null, done_at: null, challenge_id: null, challenge_at: null, spin: null });
+      return set("bars/b_" + rid(), { ...d, reserve: !!b.reserve, pos: Math.max(0, ...Store.state.bars.filter(x => !x.finish).map(x => x.pos)) + 1, goto_at: null, arrived_at: null, done_at: null, challenge_id: null, challenge_at: null, spin: null });
     },
     async barDelete(id) {
       need(!Store.state.players.some(p => p.photos.some(f => f.bar === id)), T("В этом баре уже есть фото. Убери его в запас"));
@@ -210,14 +213,14 @@
     },
     barReserve: (id, reserve) => upd("bars/" + id, { reserve }),
     async barMove(id, dir) {
-      const L = Store.state.bars.filter(b => !b.reserve), i = L.findIndex(b => b.id === id), j = i + dir;
+      const L = Store.state.bars.filter(b => !b.reserve && !b.finish), i = L.findIndex(b => b.id === id), j = i + dir;
       if (i < 0 || j < 0 || j >= L.length) return;
       [L[i], L[j]] = [L[j], L[i]];
       await Promise.all(L.map((b, k) => b.pos === k + 1 ? 0 : upd("bars/" + b.id, { pos: k + 1 })));
     },
     chSave(c) {
       need(c.title.trim() && c.body.trim(), T("Нужны название и текст задания"));
-      const d = { title: c.title.trim().slice(0, 18), body: c.body.trim().slice(0, 300), title_en: (c.title_en || "").trim().slice(0, 18), body_en: (c.body_en || "").trim().slice(0, 300), pin: c.pin || null };
+      const d = { title: c.title.trim().slice(0, 18), body: c.body.trim().slice(0, 300), title_en: (c.title_en || "").trim().slice(0, 18), body_en: (c.body_en || "").trim().slice(0, 300), title_ka: (c.title_ka || "").trim().slice(0, 18), body_ka: (c.body_ka || "").trim().slice(0, 300), pin: c.pin || null };
       return c.id ? upd("challenges/" + c.id, d) : set("challenges/c_" + rid(), { ...d, classic: false, enabled: true, n: Math.max(0, ...Store.state.challenges.map(x => x.n)) + 1 });
     },
     chEnable: (id, enabled) => upd("challenges/" + id, { enabled }),

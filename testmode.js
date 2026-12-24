@@ -22,7 +22,7 @@
       if (fail && i % 2 === 0) { await new Promise(r => setTimeout(r, 5)); await Store.shot(p.id, b.id); }
     }
   }
-  const next = () => Store.state.bars.find(b => !b.reserve && !b.done_at && b.id !== Store.state.game.current);
+  const next = () => Store.state.next;
   window.TestMode = {
     on: false,
     start() {
@@ -37,7 +37,7 @@
       if (!b.challenge_id) return T("Крутить барабан");
       if (!b.arrived_at) return T("Мы пришли");
       if (waiting()) return T("Боты пьют и сдают задание");
-      return S.num >= S.game.total || !next() ? T("Закончить вечер") : T("Дальше: {0}", next().name);
+      return !next() ? T("Закончить вечер") : T("Дальше: {0}", next().name);
     },
     async step(quick) {
       if (stepping) return; stepping = true;
@@ -48,7 +48,7 @@
         else if (!b.challenge_id) { await Store.spin(); if (quick && Store.state.cur.spin) await Store.assign(Store.state.cur.challenge_id); }
         else if (!b.arrived_at) await Store.arrive(true);
         else if (waiting()) await crowd();
-        else if (S.num >= S.game.total || !next()) await Store.finish(true);
+        else if (!next()) await Store.finish(true);
         else await Store.goto(next().id);
       } finally { stepping = false; }
     },

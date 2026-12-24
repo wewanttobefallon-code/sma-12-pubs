@@ -61,7 +61,7 @@
     of: async id => id === me ? links.mine() : link("me=" + (await rpc("pab_link", { p_id: id })).token),
     invite: async () => link("i=" + (await rpc("pab_link", {})).invite),
   };
-  const tts = window.speechSynthesis && { speak: (t, o) => new Promise(r => { const u = new SpeechSynthesisUtterance(t); u.lang = o?.language === "en" ? "en-GB" : "ru-RU"; u.onend = u.onerror = r; speechSynthesis.speak(u); }), stop: () => speechSynthesis.cancel() };
+  const tts = window.speechSynthesis && { speak: (t, o) => new Promise(r => { const u = new SpeechSynthesisUtterance(t); u.lang = ({ ru: "ru-RU", ka: "ka-GE" })[o?.language] || "en-GB"; u.onend = u.onerror = r; speechSynthesis.speak(u); }), stop: () => speechSynthesis.cancel() };
   const caps = { assets, links, tts, user: { id: async () => me, isOwner: async () => boss, can: async () => true } };
   // первая загрузка: без неё неизвестно, кто пришёл. Нет связи: ждём, плохая ссылка: базы нет
   const first = (async () => { for (;;) try { await pull(); return db; } catch (e) { if (e.code === "revoked") return null; window.PAB_WAIT?.(); await new Promise(r => setTimeout(r, 3000)); } })();
