@@ -126,13 +126,13 @@ function renderNow() {
   const mode = spinning || toy?.run ? "spin" : toy ? "toy" : ch ? "done" : "idle", fun = toy && !toy.run && S.ch[toy.id];
   // блок не меняет размер: картинка есть всегда, а под текст заранее занято место самого длинного задания
   const say = (label, title, body, img) => ({ label, title, body, img });
-  const v = toy?.run || spinning ? say(T("Чача затаила дыхание."), T("Крутится…"), "") : fun ? say(T("Тебе выпало, просто для забавы"), h(chT(fun)), h(chB(fun)), fun)
+  const v = toy?.run || spinning ? say(T("Чача затаила дыхание."), T("Крутится…"), "") : fun ? say(T("Пробное задание. Настоящее для бара крутит ведущий"), h(chT(fun)), h(chB(fun)), fun)
     : !c ? say("", T("Барабан ждёт"), boss() ? T("Нажми «Идём в…» выше, и его можно будет крутить.") : T("Первый раз крутим по дороге в первый бар."))
     : c.food ? say("", T("Барабан тоже обедает"), T("На перерыве заданий нет. Крутим снова по дороге в следующий бар."))
     : ch ? say(T("Задание этого бара"), h(chT(ch)), h(chB(ch)), ch) : say("", T("Барабан ждёт"), boss() ? T("Крути перед входом в бар.") : T("Ведущий крутит его перед входом в бар."));
-  put("task", `${v.img ? artImg(v.img) : `<div class="art wait ${mode === "spin" ? "run" : ""}" aria-hidden="true"><b>?</b></div>`}<div class="fit"><div><p class="soft">${v.label || "&nbsp;"}</p><h2>${v.title}</h2><p>${v.body}</p></div>${longest(S.challenges.filter(x => x.enabled), x => chB(x).length + chT(x).length).map(x => `<div class="gh" aria-hidden="true"><p class="soft">&nbsp;</p><h2>${h(chT(x))}</h2><p>${h(chB(x))}</p></div>`).join("")}</div>${boss() && c && !c.out ? `<div class="again">${c.arrived_at && ch ? `<p class="soft">${T("Новое задание можно крутить, когда пойдёте в следующий бар.")}</p>` : `<button class="big" data-a="spin" ${mode === "spin" ? "disabled" : ""}>${ch && !spinning ? T("Крутить ещё раз") : T("Крутить барабан")}</button>`}</div>` : ""}`);
+  put("task", `${v.img ? artImg(v.img) : `<div class="art wait ${mode === "spin" ? "run" : ""}" aria-hidden="true"><b>?</b></div>`}<div class="fit"><div><p class="soft">${v.label || "&nbsp;"}</p><h2>${v.title}</h2><p>${v.body}</p></div>${longest(S.challenges.filter(x => x.enabled), x => chB(x).length + chT(x).length).map(x => `<div class="gh" aria-hidden="true"><p class="soft">${T("Пробное задание. Настоящее для бара крутит ведущий")}</p><h2>${h(chT(x))}</h2><p>${h(chB(x))}</p></div>`).join("")}</div>${boss() && c && !c.out ? `<div class="again">${c.arrived_at && ch ? `<p class="soft">${T("Новое задание можно крутить, когда пойдёте в следующий бар.")}</p>` : `<button class="big" data-a="spin" ${mode === "spin" ? "disabled" : ""}>${ch && !spinning ? T("Крутить ещё раз") : T("Крутить барабан")}</button>`}</div>` : ""}`);
 
-  put("host", `<img alt="${T("Ведущий у барабана")}" src="${Art.host(mode === "spin" || mode === "idle")}"><div class="fit"><div><b>${h(Host.line(mode))}</b><small>${fun ? ch ? T("Это для забавы. Задание бара: {0}.", h(chT(ch))) : T("Это для забавы. Задание бара выпадает только на барабане ведущего.") : T("На барабане ещё {0}. Нажми на любое, чтобы прочитать.", T.n(onWheel().length, "задание", "задания", "заданий"))}</small></div>${longest(Object.values(Host.LINES[T.lang]).flat(), x => x.length, 3).map(x => `<div class="gh" aria-hidden="true"><b>${h(x)}</b><small>${T("Это для забавы. Задание бара выпадает только на барабане ведущего.")}</small></div>`).join("")}</div>`);
+  put("host", `<img alt="${T("Ведущий у барабана")}" src="${Art.host(mode === "spin" || mode === "idle")}"><div class="fit"><div><b>${h(Host.line(mode))}</b><small>${fun ? ch ? T("Это была проба. Настоящее задание этого бара: {0}.", h(chT(ch))) : T("Это была проба. Настоящее задание выпадет, когда крутит ведущий.") : T("На барабане ещё {0}. Нажми на любое, чтобы прочитать.", T.n(onWheel().length, "задание", "задания", "заданий"))}</small></div>${longest(Object.values(Host.LINES[T.lang]).flat(), x => x.length, 3).map(x => `<div class="gh" aria-hidden="true"><b>${h(x)}</b><small>${T("Это была проба. Настоящее задание выпадет, когда крутит ведущий.")}</small></div>`).join("")}</div>`);
   put("toy", !boss() || !c || c.out ? `<button style="width:100%" data-a="toy" ${mode === "spin" ? "disabled" : ""}>${T("Покрутить для себя")}</button>` : "");
   renderChallenges(); renderMap(); renderCrew();
   $("now").classList.toggle("new", !me);
@@ -143,6 +143,7 @@ function renderNow() {
 
   const ev = shown().slice(0, 3);
   put("last", `<div class="cmt">${full(CMT, 108)}<div><h2>${T("Комментатор")}</h2><p>${ev[0] ? h(ev[0].line) : T("Раз, раз. Микрофон работает, пиво пока нет. Жду первых участников.")}</p></div></div>${ev.slice(1).map(e => `<div class="say"><p>${h(e.line)}</p><time>${hm(e.at)}</time></div>`).join("")}<div class="row mt"><button data-a="tab" data-id="live">${T("Весь эфир")}</button>${tts ? `<button data-a="voice" class="${voiceOn ? "on" : ""}">${voiceOn ? T("Выключить голос") : T("Читать вслух")}</button>` : ""}</div>`);
+  put("tour", `<button style="width:100%" data-a="tour">${T("Что это за поход")}</button>`);
   put("install", Store.links && !TestMode.on && !standalone ? `<button style="width:100%" data-a="install">${T("Иконка на экран телефона")}</button>` : "");
 }
 function renderChallenges() { // картинки рисуются, только когда список открыт
@@ -253,7 +254,31 @@ function renderWay() {
   const route = S.bars.filter(b => !b.reserve);
   put("where", S.players.length ? `<h2>${T("Кто где и чем занят")}</h2><ul class="list">${S.players.map(p => `<li>${av(p)}<div class="t"><b>${h(p.name)}</b><span class="soft">${h(doing(p))}</span></div><button class="sm" data-a="person" data-id="${p.id}">${T("Открыть")}</button></li>`).join("")}</ul>` : "");
   const res = S.bars.filter(b => b.reserve), li = b => `<li><span class="num ${b.id === S.game.current ? "cur" : b.done_at ? "done" : b.reserve ? "res" : ""}">${b.done_at ? "✓" : barTag(b)}</span><div class="t"><b>${h(b.name)}</b><span class="soft">${b.arrived_at ? T("Были в {0}", hm(b.arrived_at)) : h(T(b.note))}</span></div><button class="sm" data-a="bar" data-id="${b.id}">${T("Открыть")}</button></li>`;
-  put("route", `<h2>${T("Маршрут")}</h2>${routeLink()}${boss() ? `<button data-a="baradd">${T("Добавить бар")}</button>` : ""}<ul class="list">${route.map(li).join("")}</ul>${res.length ? `<h2 class="mt">${T("Запасные бары")}</h2><ul class="list">${res.map(li).join("")}</ul>` : ""}`);
+  put("route", `<h2>${T("Маршрут")}</h2>${routeLink()}${boss() ? `<button class="mt" data-a="baradd">${T("Добавить бар")}</button>` : ""}<ul class="list">${route.map(li).join("")}</ul>${res.length ? `<h2 class="mt">${T("Запасные бары")}</h2><ul class="list">${res.map(li).join("")}</ul>` : ""}`);
+  renderIdeas();
+}
+
+// ---------- предложения по барам ----------
+const canSwap = b => b && !b.out && !b.reserve && !b.goto_at;
+function renderIdeas() {
+  const L = S.ideas, fresh = L.filter(i => !i.state), was = L.filter(i => i.state);
+  const li = i => { const mine = i.by.id === Store.me, on = !!S.me?.votes?.[i.key]; return `<li class="idea"><div class="t"><b>${h(i.name)}</b><span class="soft">${T("вместо {0}", h(S.bar[i.bar]?.name || "?"))}. ${T("Предлагает {0}", h(i.by.first))}</span>${i.why ? `<p>${h(i.why)}</p>` : ""}${i.link ? `<a href="${h(i.link)}" target="_blank" rel="noopener noreferrer">${T("Посмотреть на карте")}</a>` : ""}
+    <div class="row mt">${i.state ? `<b>${i.state === "yes" ? T("Принято") : T("Не в этот раз")}</b>` : S.me ? `<button class="sm ${on ? "on" : ""}" data-a="vote" data-k="${h(i.key)}" data-on="${on ? 0 : 1}" aria-pressed="${on}">${T("За: {0}", i.votes.length)}</button>` : `<b>${T("За: {0}", i.votes.length)}</b>`}${boss() && !i.state ? `<button class="sm go" data-a="iyes" data-k="${h(i.key)}">${T("Заменить")}</button><button class="sm" data-a="ino" data-k="${h(i.key)}">${T("Отклонить")}</button>` : ""}${mine && !i.state ? `<button class="sm" data-a="idrop" data-k="${h(i.key)}">${T("Убрать")}</button>` : ""}</div></div></li>`; };
+  put("ideas", `<h2>${T("Не нравится бар?")}</h2><p>${T("Предложи замену, остальные проголосуют. Последнее слово за ведущим.")}</p><button class="big mt" data-a="inew">${T("Предложить замену")}</button>${fresh.length ? `<ul class="list mt">${fresh.map(li).join("")}</ul>` : ""}${was.length ? `<details class="mt"><summary>${T("Уже решено")}</summary><ul class="list">${was.map(li).join("")}</ul></details>` : ""}`);
+}
+function ideaDialog(bar) {
+  if (!S.me) return toast(T("Сначала запишись"));
+  const L = S.bars.filter(canSwap); if (!L.length) return toast(T("Менять уже нечего"));
+  open(`<h2>${T("Предложить замену")}</h2><label>${T("Какой бар заменить")}<select id="ibar">${L.map(b => `<option value="${b.id}" ${b.id === bar ? "selected" : ""}>${barNo(b)}. ${h(b.name)}</option>`).join("")}</select></label><label>${T("На какой")}<input id="iname" maxlength="60" list="ires" placeholder="${T("Название бара")}"></label><datalist id="ires">${S.bars.filter(b => b.reserve).map(b => `<option value="${h(b.name)}">`).join("")}</datalist>
+    <label>${T("Ссылка из Google Карт, если есть")}<input id="ilink" type="url" maxlength="400" placeholder="https://"></label><label>${T("Почему он лучше")}<input id="iwhy" maxlength="160"></label><button class="big mt" data-a="isave">${T("Предложить")}</button>`);
+}
+const ideaBy = k => S.ideas.find(i => i.key === k);
+const coords = v => { const m = v.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/) || v.match(/@(-?[\d.]+),(-?[\d.]+)/) || v.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/); return m ? [+m[1], +m[2]] : [null, null]; };
+function takeIdea(i) { // бар из запаса встаёт сразу, новому ведущий ставит точку
+  if (!canSwap(S.bar[i.bar])) return toast(T("Этот бар уже не заменить"));
+  const old = S.bar[i.bar], r = S.bars.find(b => b.reserve && b.name.toLowerCase() === i.name.toLowerCase());
+  if (r) return ask(T("Заменить {0} на {1}?", old.name, r.name), T("Заменить"), () => act(() => Store.barSwap(old.id, r.id, i), T("Маршрут обновлён")));
+  const [lat, lng] = coords(i.link || ""); barDialog({ name: i.name, note: "", lat, lng, swap: old.id, idea: i.key, link: i.link });
 }
 
 // ---------- эфир ----------
@@ -338,6 +363,7 @@ async function story() {
     open(`<h2>${T("Карточка для сторис")}</h2><img class="story" alt="${T("Мой вечер: бары {0}, пиво {1}, штрафы {2}", r.facts.bars, r.facts.beer, r.facts.fines)}" src="${card.url}">${can ? `<button class="big mt" data-a="share">${T("Поделиться")}</button>` : ""}<a class="btn mt ${can ? "" : "big"}" style="width:100%" download="sma-12-pubs.png" href="${card.url}">${T("Сохранить картинку")}</a>`);
   } catch { $("dlg").close(); toast(T("Не получилось")); }
 }
+let toured = false; Intro.when = () => whenText();
 const helloLook = Look.random();
 function profile(id, guest, from) {
   const p = S.players.find(x => x.id === id), edit = !!p;
@@ -370,7 +396,7 @@ function renderSignup() {
   if (box._l === T.lang) return on;
   if (box._l) readNames(); else draft = back && !back.id && !back.guest ? back : newDraft(null, false, null);
   back = null; box._l = T.lang;
-  put("signup", `<div>${makerHTML(T("Собери своего персонажа"), T("Я в деле"))}<p class="soft mt">${T(Store.links ? "После записи получишь личную ссылку: по ней попадёшь к своему персонажу с любого телефона." : "Персонаж привяжется к твоему аккаунту Claude. Зайди с ним с любого телефона, и попадёшь сразу сюда.")}</p><button class="mt" style="width:100%" data-a="skip">${T("Пока просто посмотреть")}</button>${boss() && !TestMode.on ? `<button class="mt" style="width:100%" data-a="tstart">${T("Тестовый режим")}</button>` : ""}</div>`);
+  put("signup", `<div class="ask"><button style="width:100%" data-a="tour">${T("Что это за поход")}</button></div><div>${makerHTML(T("Собери своего персонажа"), T("Я в деле"))}<p class="soft mt">${T(Store.links ? "После записи получишь личную ссылку: по ней попадёшь к своему персонажу с любого телефона." : "Персонаж привяжется к твоему аккаунту Claude. Зайди с ним с любого телефона, и попадёшь сразу сюда.")}</p><button class="mt" style="width:100%" data-a="skip">${T("Пока просто посмотреть")}</button>${boss() && !TestMode.on ? `<button class="mt" style="width:100%" data-a="tstart">${T("Тестовый режим")}</button>` : ""}</div>`);
   paintMaker(); return on;
 }
 function paintMaker() {
@@ -399,19 +425,19 @@ function newAch() {
 function barInfo(id) {
   const b = S.bar[id]; if (!b) return; const c = S.ch[b.challenge_id], shots = S.players.flatMap(p => p.photos.filter(f => f.bar === id)), i = barNo(b);
   open(`<p class="soft">${b.finish ? T("Финиш, вне счёта.") : b.food ? T("Перерыв на еду, вне счёта.") : b.reserve ? T("Запасной бар") : T("Номер {0} в маршруте", i)}</p><h2>${h(b.name)}</h2>${b.note && !b.food ? `<p>${h(T(b.note))}</p>` : ""}${b.food ? pairsHTML(b) : ""}${b.arrived_at ? `<p>${T("Пришли в {0}", hm(b.arrived_at))}.</p>` : ""}${c && !(spinning && id === S.game.current) ? `<div class="mt">${artImg(c)}</div><p class="mt"><b>${h(chT(c))}</b><br>${h(chB(c))}</p>` : ""}
-    <div class="row mt"><a class="btn" href="${gmaps(b)}" target="_blank" rel="noopener">${T("Маршрут в Google Maps")}</a></div>
+    <div class="row mt"><a class="btn" href="${gmaps(b)}" target="_blank" rel="noopener">${T("Маршрут в Google Maps")}</a>${S.me && canSwap(b) ? `<button data-a="inew" data-id="${id}">${T("Предложить замену")}</button>` : ""}</div>
     ${shots.length ? `<div class="phs mt">${shots.map(f => `<button class="ph" data-a="pic" data-id="${f.player}" data-f="${f.id}"><img alt="${T("Фото из бара")}" src="${h(Store.url(f.thumb))}"></button>`).join("")}</div>` : ""}
     ${boss() ? `<h3 class="mt">${T("Управление")}</h3><div class="row mt">${id !== S.game.current ? `<button class="go" data-a="goto" data-id="${id}">${T("Идём сюда")}</button>` : ""}${b.reserve || b.finish ? "" : `<button data-a="mv" data-id="${id}" data-d="-1">${T("Раньше")}</button><button data-a="mv" data-id="${id}" data-d="1">${T("Позже")}</button>`}${id !== S.game.current ? `<button data-a="bres" data-id="${id}" data-on="${b.reserve ? 0 : 1}">${b.reserve ? T("В маршрут") : T("В запас")}</button>` : ""}<button data-a="bedit" data-id="${id}">${T("Изменить")}</button><button data-a="bdel" data-id="${id}">${T("Удалить")}</button></div>` : ""}`, () => barInfo(id));
 }
 function barDialog(b) {
   draftBar = b;
-  open(`<h2>${b.id ? T("Изменить бар") : T("Новый бар")}</h2><label>${T("Название")}<input id="bname" maxlength="60" value="${h(b.name)}"></label><label>${T("Заметка")}<input id="bnote" maxlength="200" value="${h(b.note)}"></label>
+  open(`<h2>${b.id ? T("Изменить бар") : b.swap ? T("Новый бар вместо {0}", h(S.bar[b.swap]?.name)) : T("Новый бар")}</h2>${b.link ? `<p><a href="${h(b.link)}" target="_blank" rel="noopener noreferrer">${T("Посмотреть на карте")}</a></p>` : ""}<label>${T("Название")}<input id="bname" maxlength="60" value="${h(b.name)}"></label><label>${T("Заметка")}<input id="bnote" maxlength="200" value="${h(b.note)}"></label>
     <label>${T("Координаты или длинная ссылка Google Maps")}<input id="bpos" value="${b.lat != null ? b.lat.toFixed(6) + ", " + b.lng.toFixed(6) : ""}" placeholder="41.6903, 44.8001"></label><div class="row mt"><button data-a="bpick">${T("Указать на карте")}</button></div>
-    ${b.id ? "" : `<label class="chk mt"><input type="checkbox" id="bres" ${b.reserve ? "checked" : ""}>${T("Пока в запас")}</label>`}<button class="big mt" data-a="bsave">${T("Сохранить")}</button>`);
+    ${b.id || b.swap ? "" : `<label class="chk mt"><input type="checkbox" id="bres" ${b.reserve ? "checked" : ""}>${T("Пока в запас")}</label>`}<button class="big mt" data-a="bsave">${T("Сохранить")}</button>`);
 }
 function readBar() {
-  const v = $("bpos").value, m = v.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/) || v.match(/@(-?[\d.]+),(-?[\d.]+)/) || v.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);
-  Object.assign(draftBar, { name: $("bname").value, note: $("bnote").value, lat: m ? +m[1] : null, lng: m ? +m[2] : null }); if ($("bres")) draftBar.reserve = $("bres").checked;
+  const [lat, lng] = coords($("bpos").value);
+  Object.assign(draftBar, { name: $("bname").value, note: $("bnote").value, lat, lng }); if ($("bres")) draftBar.reserve = $("bres").checked;
   return draftBar;
 }
 
@@ -420,7 +446,7 @@ function renderDesk() {
   if (!boss()) return;
   const c = S.cur, ch = c && S.ch[c.challenge_id], used = usedCh(), left = onWheel().length;
   const open = [...document.querySelectorAll("#desk details[open]")].map(d => d.id);
-  put("desk", `<div><h2>${S.game.finished_at ? T("Вечер закончен") : c ? c.finish ? T("Финиш: {0}", h(c.name)) : c.food ? T("Перерыв на еду: {0}", h(c.name)) : T("Бар {0}: {1}", S.num, h(c.name)) : T("Вечер ещё не начался")}</h2>${mainStep()}<div class="row mt">
+  put("desk", `<div><h2>${S.game.finished_at ? T("Вечер закончен") : c ? c.finish ? T("Финиш: {0}", h(c.name)) : c.food ? T("Перерыв на еду: {0}", h(c.name)) : T("Бар {0}: {1}", S.num, h(c.name)) : T("Вечер ещё не начался")}</h2>${mainStep()}${S.ideas.some(i => !i.state) ? `<button class="mt" style="width:100%" data-a="tab" data-id="way">${T("Предложения по барам: {0}", S.ideas.filter(i => !i.state).length)}</button>` : ""}<div class="row mt">
       ${c && !S.game.finished_at && !c.arrived_at && !c.finish && c.challenge_id ? `<button data-a="spin">${T("Перекрутить")}</button>` : ""}${c?.food && c.pairs && !S.game.finished_at ? `<button data-a="draw">${T("Раздать заново")}</button>` : ""}${c && !c.food && !S.game.finished_at ? `<button data-a="assign">${T("Выбрать задание вручную")}</button>` : ""}${c?.arrived_at && !S.game.finished_at ? `<button data-a="unarrive">${T("Отменить «пришли»")}</button>` : ""}${c && !S.game.finished_at && S.next ? `<button data-a="finish">${T("Закончить вечер")}</button>` : ""}${S.game.finished_at ? `<button data-a="unfinish">${T("Вернуть вечер")}</button>` : ""}</div></div>
     ${c && ch ? `<div><h2>${T("Судейство")}: ${spinning ? "…" : h(chT(ch))}</h2><ul class="list">${S.players.map(p => { const r = p.marks[c.id]?.result; return `<li>${av(p)}<div class="t"><b>${h(p.name)}</b><span class="soft">${h(doing(p))}</span></div><button class="sm ${r === "pass" ? "on" : ""}" data-a="mark" data-id="${p.id}" data-r="${r === "pass" ? "" : "pass"}">${T("Зачёт")}</button><button class="sm ${r === "fail" ? "bad" : ""}" data-a="mark" data-id="${p.id}" data-r="${r === "fail" ? "" : "fail"}">${T("Чача")}</button></li>`; }).join("") || `<li>${T("Пока никого нет")}</li>`}</ul></div>` : ""}
     <div><details id="dch"><summary>${T("Задания: на барабане ещё {0}", left)}</summary><button class="mt" data-a="chadd">${T("Добавить задание")}</button><ul class="list mt">${S.challenges.map(x => `<li><label class="chk"><input type="checkbox" data-c="chen" data-id="${x.id}" ${x.enabled ? "checked" : ""} aria-label="${T("На барабане")}: ${h(chT(x))}"></label><button class="thumb" data-a="chinfo" data-id="${x.id}" aria-label="${h(chT(x))}">${artImg(x)}</button><div class="t"><b>${h(chT(x))}</b><span class="soft">${used.has(x.id) ? T("Уже выпало. ") : ""}${x.pin === "first" ? T("Всегда в первом баре. ") : x.pin === "last" ? T("Всегда на финише. ") : x.pin === "3-4" ? T("В третьем или четвёртом баре. ") : ""}${h(chB(x))}</span></div><button class="sm" data-a="chedit" data-id="${x.id}">${T("Изменить")}</button></li>`).join("")}</ul></details></div>
@@ -489,8 +515,11 @@ const A = {
   mark: d => act(() => Store.mark(d.id, S.cur.id, d.r || null)),
   assign: () => { const used = new Set(S.bars.map(b => b.challenge_id)); open(`<h2>${T("Задание для {0}", h(S.cur.name))}</h2><ul class="list">${S.challenges.filter(c => !used.has(c.id)).map(c => `<li><div class="t"><b>${h(chT(c))}</b><span class="soft">${h(chB(c))}</span></div><button class="sm" data-a="setch" data-id="${c.id}">${T("Выбрать")}</button></li>`).join("")}</ul>${S.cur.challenge_id ? `<button data-a="setch" data-id="">${T("Снять задание")}</button>` : ""}`); },
   setch: d => closing(() => Store.assign(d.id || null)),
+  inew: d => ideaDialog(d.id), isave: () => { const d = { bar: $("ibar").value, name: $("iname").value, link: $("ilink").value, why: $("iwhy").value }; closing(() => Store.idea(d), T("Предложение отправлено")); },
+  vote: d => act(() => Store.vote(d.k, d.on === "1")), idrop: d => act(() => Store.ideaDrop(ideaBy(d.k))), ino: d => act(() => Store.ideaState(ideaBy(d.k), "no")), iyes: d => takeIdea(ideaBy(d.k)),
+  tour: () => Intro.open(),
   baradd: () => barDialog({ name: "", note: "", lat: null, lng: null, reserve: true }), bedit: d => barDialog({ ...S.bar[d.id] }),
-  bpick: () => { readBar(); startPlacing("bar", T("Нажми на карту там, где бар")); }, bsave: () => { const b = readBar(); if (b.lat == null) return toast(T("Поставь точку на карте или вставь координаты")); closing(() => Store.barSave(b), T("Бар сохранён")); },
+  bpick: () => { readBar(); startPlacing("bar", T("Нажми на карту там, где бар")); }, bsave: () => { const b = readBar(); if (b.lat == null) return toast(T("Поставь точку на карте или вставь координаты")); closing(() => b.swap ? Store.barSwap(b.swap, b, ideaBy(b.idea)) : Store.barSave(b), b.swap ? T("Маршрут обновлён") : T("Бар сохранён")); },
   mv: d => act(() => Store.barMove(d.id, +d.d)), bres: d => act(() => Store.barReserve(d.id, d.on === "1")),
   bdel: d => ask(T("Удалить бар {0}?", S.bar[d.id].name), T("Удалить"), () => act(() => Store.barDelete(d.id))),
   chadd: () => chDialog({ title: "", body: "" }), chedit: d => chDialog(S.ch[d.id]),
@@ -531,6 +560,7 @@ function setLang(l) {
   if (map) { document.querySelector(".leaflet-control-zoom-in").title = T("Ближе"); document.querySelector(".leaflet-control-zoom-out").title = T("Дальше"); }
   streetNames?.();
   if (S?.cur?.spin && !spinning) drawWheel(S.cur.spin.sectors);
+  Intro.relang();
   render();
 }
 function render() {
@@ -543,6 +573,7 @@ function render() {
   const t = new Date(S.game.starts_at || "2026-12-26T16:30:00+04:00"); let s = t.toLocaleString(T.locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tbilisi" }).replace(/ (в|at) /, ", "); if (T.lang === "ka") for (const [k, v] of Object.entries(PAB_KA.dates)) s = s.replace(k, v);
   $("when").textContent = T.lang === "ka" ? s : s[0].toUpperCase() + s.slice(1);
   put("tabs", TABS.filter(x => x[0] !== "desk" || boss()).map(([k, n]) => `<button data-a="tab" data-id="${k}" ${k === tab ? 'aria-current="page"' : ""}>${T(n)}</button>`).join(""));
+  if (!toured && gate() && !boss() && !TestMode.on) { toured = true; if (!saved("intro")) Intro.open(() => saved("intro", "1")); }
   const signing = renderSignup(); renderTest();
   for (const [k] of TABS) $(k).hidden = signing || k !== tab;
   glasses(); if (signing) return; wheel(); if (spinning) renderTest(); // кнопка шага гаснет, пока крутится

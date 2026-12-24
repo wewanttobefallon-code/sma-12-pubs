@@ -7,7 +7,8 @@
 // judge/<участник>    {r:{<бар>:{r:"pass"|"fail"|null,at}}, gifts:{<ачивка>:время|null}}   gifts: выдано ведущим
 // says/<id>           {text,at}
 // comments/<бар|all>  {<ключ события>: {ru,en}}, реплики Claude
-// players/<участник>  {first,last,name,look,hang,hang_at,status,lat,lng,loc_at,created_at,arr:{бар:время},shot:{бар:время},photos:{id:{bar,full,thumb,at}}}
+// players/<участник>  {first,last,name,look,hang,hang_at,status,lat,lng,loc_at,created_at,arr:{бар:время},shot:{бар:время},photos:{id:{bar,full,thumb,at}},
+//                     ideas:{id:{bar: что заменить, name, link, why, at, state: null|"yes"|"no"}}, votes:{"<участник>/<идея>":true}}
 //                     пишет сам участник или владелец; g_... заводит владелец для тех, кто без Claude
 {
   const now = () => new Date().toISOString();
@@ -56,6 +57,9 @@
     S.next = S.cur?.finish ? null : (S.num < S.game.total && S.bars.find(b => !b.reserve && !b.finish && !b.done_at && b.id !== g.current)) || (S.fin?.done_at ? null : S.fin) || null;
     S.drunk = p => Object.values(p.marks).filter(m => m.photos && !m.fin).length;
     S.fines = p => Object.values(p.marks).filter(m => m.result === "fail").length;
+    // предложения участников по замене баров; решает ведущий
+    S.ideas = S.players.flatMap(p => Object.entries(p.ideas || {}).filter(([, i]) => i?.name).map(([id, i]) => ({ ...i, id, by: p, key: p.id + "/" + id })))
+      .map(i => ({ ...i, votes: S.players.filter(p => p.votes?.[i.key]) })).sort((a, b) => b.votes.length - a.votes.length || (a.at < b.at ? -1 : 1));
     S.me = S.players.find(p => p.id === Store.me) || null;
     Store.state = S;
     subs.forEach(f => f());
@@ -142,6 +146,13 @@
       const b = Store.state.bar[bar];
       return upd("players/" + id, { arr: { [bar]: on ? now() : null }, ...(on ? { hang: true, hang_at: now(), lat: b.lat, lng: b.lng, loc_at: now() } : {}) });
     },
+    async idea(d) {
+      const mine = Store.state.ideas.filter(i => i.by.id === Store.me && !i.state), clean = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n), name = clean(d.name, 60), link = clean(d.link, 400);
+      need(Store.state.me, T("Сначала запишись")); need(name, T("Как называется бар?")); need(!link || /^https:\/\/[^\s"<>]+$/.test(link), T("Ссылка должна начинаться с https://")); need(mine.length < 5, T("Хватит пяти предложений. Убери лишнее"));
+      const id = rid(); return upd("players/" + Store.me, { ideas: { [id]: { bar: d.bar, name, link, why: clean(d.why, 160), at: now(), state: null } }, votes: { [Store.me + "/" + id]: true } });
+    },
+    ideaDrop: i => upd("players/" + i.by.id, { ideas: { [i.id]: null } }),
+    vote: (key, on) => upd("players/" + Store.me, { votes: { [key]: on ? true : null } }),
     shot: (id, bar) => upd("players/" + id, { shot: { [bar]: now() } }),
     async photo(id, bar, full, thumb) {
       need(assets, T("Загружать фото могут только приглашённые редакторы"));
@@ -216,6 +227,15 @@
       need(!Store.state.players.some(p => p.photos.some(f => f.bar === id)), T("В этом баре уже есть фото. Убери его в запас"));
       if (Store.state.game.current === id) await upd("game/main", { current: null });
       await del("bars/" + id);
+    },
+    ideaState: (i, state) => upd("players/" + i.by.id, { ideas: { [i.id]: { state } } }),
+    // новый бар встаёт на место старого, старый уходит в запас; b: новые данные или id бара из запаса
+    async barSwap(old, b, idea) {
+      const S = Store.state, o = S.bar[old]; need(o && !o.goto_at && !o.reserve, T("Этот бар уже не заменить"));
+      if (typeof b === "string") await upd("bars/" + b, { reserve: false, pos: o.pos });
+      else { need(b.name.trim(), T("Как называется бар?")); await set("bars/b_" + rid(), { name: b.name.trim().slice(0, 60), note: (b.note || "").trim().slice(0, 200), lat: b.lat, lng: b.lng, reserve: false, pos: o.pos, ...blank }); }
+      await upd("bars/" + old, { reserve: true, pos: Math.max(...S.bars.filter(x => !x.finish).map(x => x.pos)) + 1 });
+      if (idea) await Store.ideaState(idea, "yes");
     },
     barReserve: (id, reserve) => upd("bars/" + id, { reserve }),
     async barMove(id, dir) {

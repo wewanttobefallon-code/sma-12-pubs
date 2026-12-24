@@ -143,3 +143,14 @@ nav.stuck{box-shadow:0 -200px 0 200px var(--green);clip-path:inset(-400px 0 0)}
 .again{min-height:64px;margin-top:12px;display:grid;align-items:center}
 @media(prefers-reduced-motion:reduce){.wait.run b{animation:none}}
 #host .fit{align-items:center}
+.idea{align-items:flex-start!important}.idea .t p{margin:4px 0}
+.ask{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}#tour,#install{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+/* заставка */
+#intro{border:0;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));margin:0 auto;width:min(480px,100vw);max-width:none;height:100vh;height:100dvh;max-height:none;border-radius:0;background:var(--card);overflow:auto}
+#intro[open]{display:flex;flex-direction:column;gap:12px}#intro::backdrop{background:var(--deep)}
+#intro .bars{display:flex;gap:4px;flex:none}#intro .bars i{flex:1;height:5px;border-radius:3px;background:#e2d3bf;overflow:hidden}#intro .bars b{display:block;height:100%;width:0;background:var(--red)}#intro .bars .d b{width:100%}
+#intro .tools{display:flex;justify-content:space-between;flex:none}#intro .tools button{background:none;border:0;padding:0 10px;font-size:15px;color:var(--soft)}#intro .langs button[aria-pressed=true]{color:var(--red);text-decoration:underline;text-underline-offset:4px}
+#intro canvas{width:100%;max-height:50dvh;object-fit:contain;aspect-ratio:104/92;border-radius:16px;flex:none;image-rendering:pixelated;cursor:pointer}
+#intro .txt{flex:1 0 auto}#intro h2{font-size:23px;margin-bottom:10px}#intro .txt p{font-size:17px;margin-bottom:8px}
+#intro .nav{display:flex;gap:10px;flex:none;position:sticky;bottom:0}#intro .nav button{min-height:56px}#intro .nav .big{flex:1}
+#intro:focus{outline:0}
