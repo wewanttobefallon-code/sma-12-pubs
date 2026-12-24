@@ -1,0 +1,246 @@
+// Данные игры в базе артефакта. Экраны знают только про Store.state и методы ниже,
+// поэтому переезд на свой сайт с Supabase меняет один этот файл.
+//
+// game/main           {starts_at,total,current,finished_at,spot:{lat,lng,bar,at}}   пишет только владелец; spot: где компания, ставится руками
+// bars/<id>           {name,lat,lng,note,pos,reserve,goto_at,arrived_at,done_at,challenge_id,challenge_at,spin}
+// challenges/<id>     {title,body,title_en,body_en,classic,enabled,pin,n}
+// judge/<участник>    {r:{<бар>:{r:"pass"|"fail"|null,at}}, gifts:{<ачивка>:время|null}}   gifts: выдано ведущим
+// says/<id>           {text,at}
+// comments/<бар|all>  {<ключ события>: {ru,en}}, реплики Claude
+// players/<участник>  {first,last,name,look,hang,hang_at,status,lat,lng,loc_at,created_at,arr:{бар:время},shot:{бар:время},photos:{id:{bar,full,thumb,at}}}
+//                     пишет сам участник или владелец; g_... заводит владелец для тех, кто без Claude
+{
+  const now = () => new Date().toISOString();
+  const rid = () => crypto.randomUUID().slice(0, 8);
+  const live = { game: null, bars: {}, challenges: {}, players: {}, judge: {}, says: {}, comments: {} };
+  let raw = live; // в тестовом режиме это копия в памяти, live продолжает слушать базу
+  const ready = new Set(), subs = new Set();
+  let db, assets, user;
+  const Store = { state: null, me: null, owner: false, canWrite: false, error: "" };
+
+  function build() {
+    const g = raw.game || {}, list = o => Object.entries(o).map(([id, d]) => ({ id, ...d }));
+    const S = { game: { total: 12, ...g } };
+    S.bars = list(raw.bars).sort((a, b) => (!!a.reserve - !!b.reserve) || a.pos - b.pos || (a.id < b.id ? -1 : 1));
+    S.bar = Object.fromEntries(S.bars.map(b => [b.id, b]));
+    S.challenges = list(raw.challenges).sort((a, b) => a.n - b.n);
+    S.ch = Object.fromEntries(S.challenges.map(c => [c.id, c]));
+    S.players = list(raw.players).filter(p => p.name).map(p => {
+      const res = raw.judge[p.id]?.r || {}, marks = {};
+      const photos = Object.entries(p.photos || {}).filter(([, f]) => f).map(([id, f]) => ({ id, ...f, player: p.id }));
+      for (const b of S.bars) {
+        const a = p.arr?.[b.id], r = res[b.id], n = photos.filter(f => f.bar === b.id).length;
+        if (a || r?.r || n) marks[b.id] = { arrived_at: a, result: r?.r || null, result_at: r?.at, shot_at: r?.r === "fail" && p.shot?.[b.id] > r.at ? p.shot[b.id] : null, photos: n };
+      }
+      return { ...p, first: p.first || p.name, photos, marks };
+    }).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
+    for (const p of S.players) {
+      p.short = p.first + (p.last && S.players.some(q => q !== p && q.first.toLowerCase() === p.first.toLowerCase()) ? " " + [...p.last][0] + "." : "");
+      p.ach = Look.earned(p, S.players, raw.judge[p.id]?.gifts);
+      p.look = Look.clean(p.look, p.ach);
+    }
+    // где компания: последнее из «пришли в бар» и точки, поставленной вручную
+    const spots = S.bars.filter(b => b.arrived_at).map(b => ({ bar: b.id, at: b.arrived_at }));
+    if (g.spot?.at) spots.push(g.spot);
+    S.here = spots.sort((a, b) => a.at < b.at ? 1 : -1)[0] || null;
+    if (S.here?.bar) { const b = S.bar[S.here.bar]; S.here = b ? { ...S.here, lat: b.lat, lng: b.lng, bar: b } : g.spot?.at && g.spot.bar !== S.here.bar && !g.spot.bar ? g.spot : null; }
+    S.says = list(raw.says);
+    S.comments = Object.assign({}, ...Object.values(raw.comments));
+    S.cur = S.bar[g.current] || null;
+    S.moving = !!S.cur && !S.cur.arrived_at && !(S.here && S.here.at > S.cur.goto_at);
+    S.started = !!(S.here || S.cur);
+    S.hanging = S.players.filter(p => S.here ? p.hang : p.hang !== false); // до первого бара у точки сбора стоят все, кто записался
+    S.doneCount = S.bars.filter(b => b.done_at).length;
+    S.num = S.bars.filter(b => b.done_at && b.id !== g.current).length + (S.cur ? 1 : 0);
+    S.drunk = p => Object.values(p.marks).filter(m => m.photos).length;
+    S.fines = p => Object.values(p.marks).filter(m => m.result === "fail").length;
+    S.me = S.players.find(p => p.id === Store.me) || null;
+    Store.state = S;
+    subs.forEach(f => f());
+  }
+  let t; const soon = () => { clearTimeout(t); t = setTimeout(() => ready.size === 7 && !Store.test && build(), 20); };
+
+  const say = e => ({
+    quota_exceeded: T("Место в базе закончилось. Удали лишние фото"),
+    resource_exhausted: T("Слишком часто. Подожди пару секунд"),
+    invalid_argument: T("Нет прав на это действие"),
+    revoked: T("Доступ к игре закрыт. Обнови страницу"),
+  })[e?.code] || (e?.code ? T("Нет связи. Попробуй ещё раз") : e?.message || T("Что-то пошло не так"));
+  // тестовая база: пишет только в копию raw
+  const isO = v => v && typeof v === "object" && !Array.isArray(v);
+  const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = isO(b[k]) && isO(o[k]) ? merge(o[k], b[k]) : b[k]; return o; };
+  const memory = path => {
+    const [c, id] = path.split("/"), to = v => { if (c === "game") raw.game = v; else { raw[c] = { ...raw[c] }; if (v === undefined) delete raw[c][id]; else raw[c][id] = v; } build(); };
+    return { set: async d => to(d), update: async d => to(merge(c === "game" ? raw.game : raw[c][id], d)), delete: async () => to(undefined) };
+  };
+  const doc = path => Store.test ? memory(path) : db.doc(path);
+  // записи в один документ идут строго по очереди
+  const queue = {};
+  function run(path, fn) {
+    const p = (queue[path] || Promise.resolve()).catch(() => {}).then(async () => {
+      try { return await fn(doc(path)); }
+      catch (e) {
+        if (e?.code !== "unavailable") throw new Error(say(e));
+        await new Promise(r => setTimeout(r, 600 + Math.random() * 900));
+        try { return await fn(doc(path)); } catch (e2) { throw new Error(say(e2)); }
+      }
+    });
+    queue[path] = p; return p;
+  }
+  const upd = (path, d) => run(path, r => r.update(d)), set = (path, d) => run(path, r => r.set(d)), del = path => run(path, r => r.delete());
+  const need = (v, m) => { if (!v) throw new Error(m); };
+  const pick = a => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length];
+  const names = (first, last, self) => {
+    [first, last] = [first, last].map(x => String(x || "").replace(/\s+/g, " ").trim());
+    need(first && first.length <= 20, T("Имя должно быть от 1 до 20 символов"));
+    need(last && last.length <= 20, T("Второе имя должно быть от 1 до 20 символов"));
+    const n = first + " " + last;
+    need(!Store.state.players.some(p => p.id !== self && p.name.toLowerCase() === n.toLowerCase()), T("Имя «{0}» уже занято", n));
+    return { first, last, name: n };
+  };
+  const fresh = (d, self) => ({ ...names(d.first, d.last, self), look: d.look, status: "", hang: null, created_at: now(), arr: {}, shot: {}, photos: {} });
+
+  Object.assign(Store, {
+    onChange: f => subs.add(f),
+    async start() {
+      if (!window.claude?.use) { Store.error = "Открой эту страницу на claude.ai"; return; }
+      [db, assets, user] = await Promise.all(["db", "assets", "user"].map(n => claude.use(n).catch(() => null)));
+      if (!db) { Store.error = claude.site ? "Открой игру по ссылке, которую прислал Никита" : "Чтобы попасть в игру, войди в Claude и открой ссылку ещё раз"; subs.forEach(f => f()); return; }
+      Store.me = (await user?.id()) || null;
+      Store.owner = (await user?.isOwner()) ?? false;
+      Store.canWrite = !!Store.me && (Store.owner || (await user?.can("data.write")) !== false);
+      Store.canPhoto = !!assets;
+      Store.links = claude.site ? await claude.use("links") : null; // на сайте вход по личным ссылкам, в артефакте по аккаунту Claude
+      const fail = e => { Store.error = say(e); subs.forEach(f => f()); };
+      const slow = setTimeout(() => { if (!Store.state) { Store.error = "Данные пока не загрузились. Проверь интернет, страница ждёт связи"; subs.forEach(f => f()); } }, 10000);
+      db.doc("game/main").onSnapshot(s => { live.game = s.exists ? s.data() : null; ready.add("game"); soon(); }, fail);
+      for (const c of ["bars", "challenges", "players", "judge", "says", "comments"])
+        db.collection(c).onSnapshot(s => {
+          live[c] = Object.fromEntries(s.docs.map(d => [d.id, d.data()]));
+          ready.add(c); clearTimeout(slow); Store.error = ""; soon();
+        }, fail);
+    },
+
+    // players: боты; null возвращает к настоящей игре
+    sandbox(players) {
+      Store.test = !!players;
+      const blank = { goto_at: null, arrived_at: null, done_at: null, challenge_id: null, challenge_at: null, spin: null };
+      raw = players ? { game: { ...live.game, current: null, finished_at: null, spot: null }, bars: Object.fromEntries(Object.entries(live.bars).map(([id, b]) => [id, { ...b, ...blank }])), challenges: { ...live.challenges }, players, judge: {}, says: {}, comments: {} } : live;
+      build();
+    },
+    testPhoto: (id, bar, url) => upd("players/" + id, { photos: { [rid()]: { bar, full: url, thumb: url, at: now() } } }),
+
+    // ---- участник (id: кто; владелец может действовать за других) ----
+    async join(d) { return set("players/" + Store.me, fresh(d, Store.me)); },
+    async addGuest(d) { return set("players/g_" + rid(), fresh(d)); },
+    async profile(id, d) { return upd("players/" + id, d.first != null ? { ...d, ...names(d.first, d.last, id) } : d); },
+    hang: (id, on) => upd("players/" + id, { hang: on, hang_at: now(), lat: null, lng: null, loc_at: null }),
+    status: (id, status) => upd("players/" + id, { status: String(status).trim().slice(0, 40), status_at: now() }),
+    checkin(id, bar, on = true) {
+      const b = Store.state.bar[bar];
+      return upd("players/" + id, { arr: { [bar]: on ? now() : null }, ...(on ? { hang: true, hang_at: now(), lat: b.lat, lng: b.lng, loc_at: now() } : {}) });
+    },
+    shot: (id, bar) => upd("players/" + id, { shot: { [bar]: now() } }),
+    async photo(id, bar, full, thumb) {
+      need(assets, T("Загружать фото могут только приглашённые редакторы"));
+      const p = Store.state.players.find(x => x.id === id), b = Store.state.bar[bar];
+      need(p.photos.filter(f => f.bar === bar).length < 4, T("Хватит 4 фото на бар. Удали лишнее"));
+      let a, c;
+      try { [a, c] = await Promise.all([full, thumb].map(f => Store.test ? { id: URL.createObjectURL(f) } : assets.upload(f))); }
+      catch (e) { throw new Error(e?.code === "unsupported_type" ? e.message : say(e)); }
+      const at = now();
+      await upd("players/" + id, { photos: { [rid()]: { bar, full: a.id, thumb: c.id, at } }, ...(p.arr?.[bar] ? {} : { arr: { [bar]: at }, hang: true, hang_at: at, lat: b.lat, lng: b.lng, loc_at: at }) });
+    },
+    async photoDelete(f) {
+      await upd("players/" + f.player, { photos: { [f.id]: null } });
+      if (!Store.test) for (const a of [f.full, f.thumb]) assets?.delete(a).catch(() => {});
+    },
+    url: id => /^(blob:|data:image\/)/.test(id) && Store.test ? id : assets?.url ? assets.url(id, () => Store.state && build()) : "/_blob/" + encodeURIComponent(id),
+
+    // ---- ведущий ----
+    async goto(bar) {
+      const { cur, game } = Store.state;
+      if (cur && cur.id !== bar && cur.arrived_at && !cur.done_at) await upd("bars/" + cur.id, { done_at: now() });
+      await upd("bars/" + bar, { done_at: null, reserve: false, ...(game.current === bar ? {} : { goto_at: now() }) });
+      await upd("game/main", { current: bar, finished_at: null });
+    },
+    async spin() {
+      const S = Store.state, b = S.cur; need(b, T("Сначала выбери, куда идём"));
+      const before = S.bars.filter(x => x.done_at && x.id !== b.id).length;
+      const slot = before === 0 ? "first" : before === S.game.total - 1 ? "last" : null;
+      const pinned = !b.challenge_id && slot && S.challenges.find(c => c.enabled && c.pin === slot); // барабан крутится и тут, но останавливается на закреплённом
+      const used = new Set(S.bars.map(x => x.challenge_id));
+      const pool = S.challenges.filter(c => c.enabled && !c.pin && !used.has(c.id));
+      need(pinned || pool.length, T("Задания закончились. Добавь новые или включи выключенные"));
+      const sectors = []; while (pool.length && sectors.length < (pinned ? 11 : 12)) { const c = pick(pool); pool.splice(pool.indexOf(c), 1); sectors.push(c.id); }
+      if (pinned) sectors.splice(Math.floor(Math.random() * (sectors.length + 1)), 0, pinned.id);
+      const win = pinned ? pinned.id : pick(sectors), at = now();
+      return upd("bars/" + b.id, { challenge_id: win, challenge_at: at, spin: { at, sectors, win } });
+    },
+    assign: ch => upd("bars/" + Store.state.cur.id, { challenge_id: ch, challenge_at: ch ? now() : null, spin: null }),
+    arrive: on => upd("bars/" + Store.state.cur.id, { arrived_at: on ? now() : null, ...(on ? {} : { done_at: null }) }),
+    async here(lat, lng, bar) { // тап по бару, куда и так идём, это «мы пришли»
+      const { cur } = Store.state;
+      if (bar && bar === cur?.id && !cur.arrived_at) return Store.arrive(true);
+      return upd("game/main", { spot: { lat, lng, bar: bar || null, at: now() } });
+    },
+    async finish(on) {
+      const { cur } = Store.state;
+      if (cur?.arrived_at) await upd("bars/" + cur.id, { done_at: on ? now() : null });
+      await upd("game/main", { finished_at: on ? now() : null });
+    },
+    mark: (id, bar, r) => run("judge/" + id, async ref => {
+      const v = { r: { [bar]: { r, at: now() } } };
+      return raw.judge[id] ? ref.update(v) : ref.set(v);
+    }),
+    gift: (id, ach, on) => run("judge/" + id, async ref => {
+      const v = { gifts: { [ach]: on ? now() : null } };
+      return raw.judge[id] ? ref.update(v) : ref.set(v);
+    }),
+    async barSave(b) {
+      need(b.name.trim(), T("Как называется бар?")); need(Math.abs(b.lat) <= 90 && Math.abs(b.lng) <= 180, T("Поставь точку на карте"));
+      const d = { name: b.name.trim().slice(0, 60), note: (b.note || "").trim().slice(0, 200), lat: b.lat, lng: b.lng };
+      if (b.id) return upd("bars/" + b.id, d);
+      return set("bars/b_" + rid(), { ...d, reserve: !!b.reserve, pos: Math.max(0, ...Store.state.bars.map(x => x.pos)) + 1, goto_at: null, arrived_at: null, done_at: null, challenge_id: null, challenge_at: null, spin: null });
+    },
+    async barDelete(id) {
+      need(!Store.state.players.some(p => p.photos.some(f => f.bar === id)), T("В этом баре уже есть фото. Убери его в запас"));
+      if (Store.state.game.current === id) await upd("game/main", { current: null });
+      await del("bars/" + id);
+    },
+    barReserve: (id, reserve) => upd("bars/" + id, { reserve }),
+    async barMove(id, dir) {
+      const L = Store.state.bars.filter(b => !b.reserve), i = L.findIndex(b => b.id === id), j = i + dir;
+      if (i < 0 || j < 0 || j >= L.length) return;
+      [L[i], L[j]] = [L[j], L[i]];
+      await Promise.all(L.map((b, k) => b.pos === k + 1 ? 0 : upd("bars/" + b.id, { pos: k + 1 })));
+    },
+    chSave(c) {
+      need(c.title.trim() && c.body.trim(), T("Нужны название и текст задания"));
+      const d = { title: c.title.trim().slice(0, 18), body: c.body.trim().slice(0, 300), title_en: (c.title_en || "").trim().slice(0, 18), body_en: (c.body_en || "").trim().slice(0, 300), pin: c.pin || null };
+      return c.id ? upd("challenges/" + c.id, d) : set("challenges/c_" + rid(), { ...d, classic: false, enabled: true, n: Math.max(0, ...Store.state.challenges.map(x => x.n)) + 1 });
+    },
+    chEnable: (id, enabled) => upd("challenges/" + id, { enabled }),
+    chDelete(id) { need(!Store.state.bars.some(b => b.challenge_id === id), T("Это задание уже выпало")); return del("challenges/" + id); },
+    say(text) { need(text.trim(), T("Напиши реплику")); return set("says/" + rid(), { text: text.trim().slice(0, 240), at: now() }); },
+    sayDelete: id => del("says/" + id),
+    comment(list) { // [{doc: бар или all, key, text}]: по документу на бар, чтобы не упереться в размер
+      const by = {};
+      for (const x of list) (by[x.doc] ||= {})[x.key] = x.text;
+      return Promise.all(Object.entries(by).map(([d, v]) => run("comments/" + d, ref => raw.comments[d] ? ref.update(v) : ref.set(v))));
+    },
+    async playerDelete(id) { await del("players/" + id); if (raw.judge[id]) await del("judge/" + id); },
+    settings: d => upd("game/main", d),
+    async reset() { // после репетиции: участники, бары и задания остаются
+      const S = Store.state;
+      await upd("game/main", { current: null, finished_at: null, spot: null });
+      for (const b of S.bars) if (b.goto_at || b.arrived_at || b.challenge_id || b.done_at) await upd("bars/" + b.id, { goto_at: null, arrived_at: null, done_at: null, challenge_id: null, challenge_at: null, spin: null });
+      for (const p of S.players) {
+        for (const f of p.photos) if (!Store.test) for (const a of [f.full, f.thumb]) assets?.delete(a).catch(() => {});
+        await set("players/" + p.id, { ...raw.players[p.id], status: "", hang: null, hang_at: null, arr: {}, shot: {}, photos: {}, lat: null, lng: null, loc_at: null });
+      }
+      for (const c of ["judge", "says", "comments"]) for (const id of Object.keys(raw[c])) await del(`${c}/${id}`);
+    },
+  });
+  window.Store = Store;
+}

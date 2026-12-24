@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>12 баров СМА</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#8d0b22">
+<meta property="og:title" content="12 баров СМА">
+<meta property="og:description" content="26 декабря, 17:00, Тбилиси. Собери персонажа и присоединяйся.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&display=swap">
+<link rel="stylesheet" href="app.css?v=1798115499">
+</head>
+<body>
+<header>
+  <div class="in">
+    <div class="top"><h1 data-t="12 баров СМА">12 баров СМА</h1><div id="lang" role="group" aria-label="Язык / Language"><button data-a="lang" data-id="ru">RU</button><button data-a="lang" data-id="en">EN</button></div></div>
+    <p id="when">Суббота, 26 декабря, 17:00</p>
+    <div id="glasses" role="img" aria-label="Пройденные бары"></div>
+  </div>
+</header>
+<nav id="tabs" data-tl="Разделы" aria-label="Разделы"></nav>
+<main>
+  <p id="load" data-t="Загружаю игру…">Загружаю игру…</p>
+  <section id="signup" hidden></section>
+  <section id="now" hidden>
+    <p id="maphint" hidden></p>
+    <div id="mapbox"><div id="map"></div><div id="mapctl"></div></div>
+    <div id="mapbtns"></div>
+    <div id="stage"></div>
+    <div id="mine"></div>
+    <div id="crew"></div>
+    <div id="play">
+      <div id="wheelbox"><svg id="wheel" viewBox="-170 -170 340 340" role="img" data-tl="Барабан с заданиями" aria-label="Барабан с заданиями"><g id="disc"></g><circle r="21" class="hub"/><path class="pin" d="M-14 -170h28L0 -147z"/></svg></div>
+      <div id="task"></div>
+    </div>
+    <div id="last"></div>
+    <details id="rules"><summary data-t="Правила вечера">Правила вечера</summary>
+      <ul>
+        <li data-t="Приходим в глупом новогоднем свитере.">Приходим в глупом новогоднем свитере.</li>
+        <li data-t="12 баров, в каждом по одному пиву и одному заданию. Задание выбирает барабан.">12 баров, в каждом по одному пиву и одному заданию. Задание выбирает барабан.</li>
+        <li data-t="Не справился: шот самой плохой чачи в этом баре. Какой именно, решает бармен.">Не справился: шот самой плохой чачи в этом баре. Какой именно, решает бармен.</li>
+        <li data-t="Штрафы не копятся: один бар, максимум один шот.">Штрафы не копятся: один бар, максимум один шот.</li>
+        <li data-t="Фото стакана подтверждает, что бар засчитан. Безалкогольное тоже считается.">Фото стакана подтверждает, что бар засчитан. Безалкогольное тоже считается.</li>
+        <li data-t="Вода разрешена всегда, еда не чит.">Вода разрешена всегда, еда не чит.</li>
+        <li data-t="Кто не дошёл до двенадцатого, всё равно герой.">Кто не дошёл до двенадцатого, всё равно герой.</li>
+      </ul>
+    </details>
+  </section>
+  <section id="way" hidden>
+    <div id="where"></div>
+    <div id="route"></div>
+  </section>
+  <section id="live" hidden><div id="livetop"></div><ol id="feed"></ol></section>
+  <section id="people" hidden></section>
+  <section id="desk" hidden></section>
+</main>
+<aside id="testbar" hidden></aside>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script src="vendor/leaflet.js"></script>
+<script src="streets.js?v=1798115499"></script>
+<script src="i18n.js?v=1798115499"></script>
+<script src="look.js?v=1798115499"></script>
+<script src="scene.js?v=1798115499"></script>
+<script src="commentator.js?v=1798115499"></script>
+<script src="site-config.js?v=1798115499"></script>
+<script src="site.js?v=1798115499"></script>
+<script src="store.js?v=1798115499"></script>
+<script src="testmode.js?v=1798115499"></script>
+<script src="app.js?v=1798115499"></script>
+</body>
+</html>
