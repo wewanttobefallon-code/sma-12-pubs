@@ -2,7 +2,7 @@
 // поэтому переезд на свой сайт с Supabase меняет один этот файл.
 //
 // game/main           {starts_at,total,current,finished_at,spot:{lat,lng,bar,at}}   пишет только владелец; spot: где компания, ставится руками
-// bars/<id>           {finish: точка финиша, food: перерыв на еду с pairs:[[кто покупает, кому]] и pairs_at (обе точки вне счёта), name,lat,lng,note,pos,reserve,goto_at,arrived_at,done_at,challenge_id,challenge_at,spin}
+// bars/<id>           {finish: точка финиша, food: перерыв на еду с pairs:[[кто покупает, кому]] и pairs_at (обе точки вне счёта), name,lat,lng,note,pos,reserve,goto_at,arrived_at,done_at,challenge_id,challenge_at,spin, crew:[кто был в баре]}
 // challenges/<id>     {title,body,title_en,body_en,title_ka,body_ka,classic,enabled,pin,n}
 // judge/<участник>    {r:{<бар>:{r:"pass"|"fail"|null,at}}, gifts:{<ачивка>:время|null}}   gifts: выдано ведущим
 // says/<id>           {text,at}
@@ -31,7 +31,7 @@
       const res = raw.judge[p.id]?.r || {}, marks = {};
       const photos = Object.entries(p.photos || {}).filter(([, f]) => f).map(([id, f]) => ({ id, ...f, player: p.id }));
       for (const b of S.bars) {
-        const a = p.arr?.[b.id], r = res[b.id], n = photos.filter(f => f.bar === b.id).length;
+        const here = b.id === g.current && !b.done_at && p.hang !== false, a = p.arr?.[b.id] || (b.arrived_at && (here || b.crew?.includes(p.id)) ? b.arrived_at : undefined), r = res[b.id], n = photos.filter(f => f.bar === b.id).length;
         if (a || r?.r || n) marks[b.id] = { fin: b.out, arrived_at: a, result: r?.r || null, result_at: r?.at, shot_at: r?.r === "fail" && p.shot?.[b.id] > r.at ? p.shot[b.id] : null, photos: n };
       }
       return { ...p, first: p.first || p.name, photos, marks };
@@ -51,7 +51,7 @@
     S.cur = S.bar[g.current] || null;
     S.moving = !!S.cur && !S.cur.arrived_at && !(S.here && S.here.at > S.cur.goto_at);
     S.started = !!(S.here || S.cur);
-    S.hanging = S.players.filter(p => S.here ? p.hang : p.hang !== false); // до первого бара у точки сбора стоят все, кто записался
+    S.hanging = S.players.filter(p => p.hang !== false); // группа ходит вся вместе, выпадает только тот, кто нажал «Домой»
     S.doneCount = S.bars.filter(b => b.done_at && !b.out).length;
     S.num = S.bars.filter(b => b.done_at && !b.out && b.id !== g.current).length + (S.cur && !S.cur.out ? 1 : 0);
     S.next = S.cur?.finish ? null : (S.num < S.game.total && S.bars.find(b => !b.reserve && !b.finish && !b.done_at && b.id !== g.current)) || (S.fin?.done_at ? null : S.fin) || null;
@@ -105,7 +105,7 @@
   };
   const fresh = (d, self) => ({ ...names(d.first, self), look: d.look, status: "", hang: null, created_at: now(), arr: {}, shot: {}, photos: {} });
 
-  const blank = { goto_at: null, arrived_at: null, done_at: null, challenge_id: null, challenge_at: null, spin: null }, noPairs = { pairs: null, pairs_at: null };
+  const blank = { goto_at: null, arrived_at: null, done_at: null, challenge_id: null, challenge_at: null, spin: null, crew: null }, noPairs = { pairs: null, pairs_at: null };
 
   Object.assign(Store, {
     onChange: f => subs.add(f),
@@ -171,9 +171,11 @@
     url: id => /^(blob:|data:image\/)/.test(id) && Store.test ? id : assets?.url ? assets.url(id, () => Store.state && build()) : "/_blob/" + encodeURIComponent(id),
 
     // ---- ведущий ----
+    // кто в баре: все, кто с группой; отмечаться никому не нужно
+    crew: b => [...new Set([...(b.crew || []), ...Store.state.hanging.map(p => p.id)])],
     async goto(bar) {
       const { cur, game } = Store.state;
-      if (cur && cur.id !== bar && cur.arrived_at && !cur.done_at) await upd("bars/" + cur.id, { done_at: now() });
+      if (cur && cur.id !== bar && cur.arrived_at && !cur.done_at) await upd("bars/" + cur.id, { done_at: now(), crew: Store.crew(cur) });
       const toast = Store.state.bar[bar].finish && !Store.state.bar[bar].challenge_id && Store.state.challenges.find(c => c.enabled && c.pin === "last"); // на финише без барабана: общий тост
       await upd("bars/" + bar, { done_at: null, reserve: false, ...(game.current === bar ? {} : { goto_at: now() }), ...(toast ? { challenge_id: toast.id, challenge_at: now() } : {}) });
       await upd("game/main", { current: bar, finished_at: null });
@@ -198,7 +200,7 @@
       return upd("bars/" + b.id, { pairs: c.map((x, i) => [x, c[(i + 1) % c.length]]), pairs_at: now() });
     },
     assign: ch => upd("bars/" + Store.state.cur.id, { challenge_id: ch, challenge_at: ch ? now() : null, spin: null }),
-    arrive: on => upd("bars/" + Store.state.cur.id, { arrived_at: on ? now() : null, ...(on ? {} : { done_at: null }) }),
+    arrive: on => upd("bars/" + Store.state.cur.id, { arrived_at: on ? now() : null, crew: on ? Store.crew({}) : null, ...(on ? {} : { done_at: null }) }),
     async here(lat, lng, bar) { // тап по бару, куда и так идём, это «мы пришли»
       const { cur } = Store.state;
       if (bar && bar === cur?.id && !cur.arrived_at) return Store.arrive(true);
@@ -206,7 +208,7 @@
     },
     async finish(on) {
       const { cur } = Store.state;
-      if (cur?.arrived_at) await upd("bars/" + cur.id, { done_at: on ? now() : null });
+      if (cur?.arrived_at) await upd("bars/" + cur.id, { done_at: on ? now() : null, ...(on ? { crew: Store.crew(cur) } : {}) });
       await upd("game/main", { finished_at: on ? now() : null });
     },
     mark: (id, bar, r) => run("judge/" + id, async ref => {

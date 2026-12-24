@@ -44,7 +44,7 @@
 
     const now = S.cur && !F.end ? S.cur : null, title = pre ? T("Я иду!") : F.end ? F.bars >= F.total ? "We survived!" : T("Вечер закончен") : now?.finish ? T("Финиш!") : T("Бар {0} из {1}", F.bars, F.total);
     const tag = pre ? T("12 баров, 12 пив, один свитер") : F.fines >= 3 ? T("Чача знает меня по имени") : F.fines ? T("Чача уже здоровается") : T("Чача меня пока не поймала");
-    line(T("12 баров СМА"), 60, 236, 38, 520, { f: GOLD }); line(when, W - 60, 234, 32, 440, { f: GOLD, w: 600, font: TEXT, al: "right" });
+    line(T("12 баров СМА") + " · 2026 edition", 60, 236, 38, 640, { f: GOLD }); line(when, W - 60, 234, 32, 440, { f: GOLD, w: 600, font: TEXT, al: "right" });
     line(title, 60, 336, 88, 960); line(tag, 60, 396, 40, 960, { f: PINK, w: 500, font: TEXT });
 
     const top = 436, ph = pre ? 1290 : 570; // сцена с персонажем

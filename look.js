@@ -31,7 +31,7 @@
     ["saint", "Святой", "6 зачётов подряд с начала вечера, без единой чачи", "Saint", "Pass 6 challenges before your first chacha"],
     ["c1", "Крещение чачей", "Первый закрытый штраф", "Baptised in chacha", "Pay your first penalty"],
     ["c3", "Чача знает меня", "3 закрытых штрафа", "On first-name terms", "Pay 3 penalties"],
-    ["lead", "Проводник", "Первая отметка на месте в 2 барах", "Pathfinder", "First to check in at 2 bars"],
+    ["lead", "Проводник", "Первое фото пива в 2 барах", "Pathfinder", "First beer photo in 2 bars"],
     ["photo", "Фотокор", "10 фото за вечер", "Press photographer", "10 photos in one night"],
   ].map(([id, title, body, title_en, body_en]) => {
     for (const cat in ITEMS) { const it = ITEMS[cat].find(x => x[2] === id); if (it) return { id, title, body, title_en, body_en, title_ka: PAB_KA.ach[id]?.[0], body_ka: PAB_KA.ach[id]?.[1], cat, item: it[0], itemName: it[1] }; }
@@ -47,7 +47,8 @@
     const pass = t(M.filter(([, m]) => m.result === "pass").map(([, m]) => m.result_at)), fail = t(M.filter(([, m]) => m.result === "fail").map(([, m]) => m.result_at));
     nth("p1", pass, 1); nth("p5", pass, 5); nth("saint", pass.filter(x => !fail[0] || x < fail[0]), 6);
     const shots = t(M.filter(([, m]) => m.shot_at).map(([, m]) => m.shot_at)); nth("c1", shots, 1); nth("c3", shots, 3);
-    nth("lead", t(M.filter(([b, m]) => m.arrived_at && players.some(q => q !== p && q.marks[b]?.arrived_at) && players.every(q => q === p || !q.marks[b]?.arrived_at || q.marks[b].arrived_at > m.arrived_at)).map(([, m]) => m.arrived_at)), 2);
+    const shot = (q, b) => q.photos.filter(f => f.bar === b).map(f => f.at).sort()[0]; // раньше всех, кто был в этом баре
+    nth("lead", t(M.filter(([b, m]) => m.photos && !m.fin && players.some(q => q !== p && q.marks[b]?.arrived_at) && players.every(q => q === p || !shot(q, b) || shot(q, b) > shot(p, b))).map(([b]) => shot(p, b))), 2);
     nth("photo", t(p.photos.map(f => f.at)), 10);
     for (const a of ACH) if (gifts?.[a.id] && !out[a.id]) out[a.id] = gifts[a.id];
     return out;

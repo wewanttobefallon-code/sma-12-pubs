@@ -39,7 +39,7 @@ function doing(p) {
   if (S.game.finished_at) return T("Дошли до конца вечера");
   if (!S.started) return T("Готовится к старту");
   if (p.hang === false) return T("Дома");
-  if (!c) return p.hang ? T("С компанией") : T("Ещё не с нами");
+  if (!c) return T("С компанией");
   if (m?.result === "fail" && !m.shot_at) return T("Ждёт чачу");
   if (c.food && (m?.photos || m?.arrived_at)) return T(m.photos ? "Ем" : "Выбирает еду");
   if (m?.photos) return T("Пиво засчитано");
@@ -156,20 +156,19 @@ function chInfo(id) {
   const c = S.ch[id]; if (!c) return; const b = S.bars.find(b => b.challenge_id === id && !(spinning && b.id === S.game.current));
   open(`${artImg(c)}<h2 class="mt">${h(chT(c))}</h2><p>${h(chB(c))}</p>${b ? `<p class="soft mt">${T("Уже было: {0}", h(b.name))}</p>` : c.enabled ? "" : `<p class="soft mt">${T("Ведущий убрал его с барабана")}</p>`}`, () => chInfo(id));
 }
-const hangBtn = p => `<div class="row mt"><button class="grow ${p.hang ? "" : "go"}" data-a="hang" data-id="${p.id}" data-on="${p.hang ? 0 : 1}">${p.hang ? T("Домой") : T("Тусить с компанией")}</button></div>`;
+const hangBtn = p => `<div class="row mt"><button class="grow ${p.hang !== false ? "" : "go"}" data-a="hang" data-id="${p.id}" data-on="${p.hang !== false ? 0 : 1}">${p.hang !== false ? T("Домой") : T("Тусить с компанией")}</button></div>`;
 function renderCrew() { // список тех, кто гуляет по карте
   const c = S.cur, end = S.game.finished_at, L = S.hanging, rest = S.players.filter(p => !L.includes(p));
   const chip = p => { const m = c && !end && p.marks[c.id], k = !m ? "" : m.result === "fail" && !m.shot_at ? "fail" : m.photos ? "done" : m.arrived_at ? "here" : "";
     return `<button class="who ${k}" data-a="person" data-id="${p.id}">${av(p)}<span>${h(p.short)}</span>${k ? `<small>${{ fail: T("чача!"), done: T("выпито"), here: T("на месте") }[k]}</small>` : ""}</button>`; };
-  put("crew", `<h2>${S.here ? T("Сейчас тусят: {0}", L.length) : T("Записались: {0}", L.length)}</h2>${L.length ? `<div class="chips">${L.map(chip).join("")}</div>` : `<p>${S.here ? T("Пока никого. Нажми «Я на месте» или «Тусить с компанией».") : T("Первый в списке получает право жаловаться громче всех.")}</p>`}
+  put("crew", `<h2>${S.here ? T("Сейчас тусят: {0}", L.length) : T("Записались: {0}", L.length)}</h2>${L.length ? `<div class="chips">${L.map(chip).join("")}</div>` : `<p>${S.here ? T("Пока никого.") : T("Первый в списке получает право жаловаться громче всех.")}</p>`}
     ${rest.length ? `<p class="soft mt">${T("Не с нами")}</p><div class="chips off">${rest.map(chip).join("")}</div>` : ""}`);
 }
 function actions(p) { // действия участника в текущем баре; ведущий может нажать их за другого
   const c = S.cur, m = p.marks[c.id] || {}, own = p.id === Store.me, st = p.status && (!c.goto_at || p.status_at > c.goto_at) ? p.status : "";
-  return `${own ? `<div class="row">${av(p)}<div class="grow"><h3>${h(p.first)}</h3><p class="soft">${T("Пиво: {0}, штрафы: {1}", S.drunk(p), S.fines(p))}</p></div><button data-a="edit" data-id="${p.id}">${T("Персонаж")}</button></div>` : ""}
+  return `${own ? `<div class="row">${av(p)}<div class="grow"><h3>${h(p.first)}</h3><p class="soft">${T("Пиво: {0}, штрафы: {1}", S.drunk(p), S.fines(p))}</p></div><button data-a="edit" data-id="${p.id}">${T("Персонаж")}</button></div><p class="soft mt">${p.hang === false ? T("Ты сейчас не с группой.") : T("Ты идёшь вместе со всеми, отмечаться не нужно.")}</p>` : ""}
     ${m.result === "fail" && !m.shot_at ? `<button class="big bad mt" data-a="shot" data-id="${p.id}">${T("Чача выпита, штраф закрыт")}</button>` : ""}
-    <div class="row mt"><button class="grow ${m.arrived_at ? "on" : ""}" data-a="checkin" data-id="${p.id}" data-on="${m.arrived_at ? 0 : 1}">${m.arrived_at ? T("На месте ✓") : T("Я на месте")}</button>
-    <button class="grow ${m.photos ? "on" : ""}" style="${m.photos ? "" : "background:var(--yellow)"}" data-a="photo" data-id="${p.id}">${m.photos ? T("Ещё фото") : c.food ? T("Фото еды") : T("Фото пива")}</button></div>
+    <div class="row mt"><button class="grow ${m.photos ? "on" : ""}" style="${m.photos ? "" : "background:var(--yellow)"}" data-a="photo" data-id="${p.id}">${m.photos ? T("Ещё фото") : c.food ? T("Фото еды") : T("Фото пива")}</button></div>
     <p class="soft mt">${T("Что делает сейчас")}</p><div class="row">${ST.map(s => `<button class="sm ${s === st ? "on" : ""}" data-a="status" data-id="${p.id}" data-s="${s}">${T(s)}</button>`).join("")}</div>${hangBtn(p)}`;
 }
 
@@ -504,10 +503,10 @@ const A = {
   crew: toCrew, chinfo: d => { if (!spinning) chInfo(d.id); }, person: d => person(d.id), pic: d => pic(d.id, d.f), bar: d => barInfo(d.id),
   picdel: d => ask(T("Удалить это фото?"), T("Удалить"), () => act(() => Store.photoDelete(S.players.find(p => p.id === d.id).photos.find(f => f.id === d.f)), T("Фото удалено"))),
   pdel: d => ask(T("Удалить участника {0} со всеми отметками?", S.players.find(p => p.id === d.id)?.name), T("Удалить"), () => act(() => Store.playerDelete(d.id), T("Участник удалён"))),
-  checkin: d => act(() => Store.checkin(d.id, S.cur.id, d.on === "1")), shot: d => act(() => Store.shot(d.id, S.cur.id), T("Штраф закрыт")),
+  shot: d => act(() => Store.shot(d.id, S.cur.id), T("Штраф закрыт")),
   photo: d => { if (!Store.canPhoto) return toast(T("Загружать фото могут только приглашённые редакторы")); fileFor = { id: d.id, bar: S.cur.id }; $("file").click(); },
   status: d => act(() => Store.status(d.id, S.players.find(p => p.id === d.id).status === d.s ? "" : d.s)),
-  goto: d => { $("dlg").close(); const f = () => act(() => Store.goto(d.id)).then(() => scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" })); S.cur && !S.cur.arrived_at && d.id !== S.cur.id ? ask(T("В бар {0} ещё не пришли. Пропустить его?", S.cur.name), T("Пропустить"), f) : f(); },
+  goto: d => { $("dlg").close(); const f = () => act(() => Store.goto(d.id)); S.cur && !S.cur.arrived_at && d.id !== S.cur.id ? ask(T("В бар {0} ещё не пришли. Пропустить его?", S.cur.name), T("Пропустить"), f) : f(); },
   toy: () => toySpin(), draw: () => drawDialog(),
   drawgo: () => closing(() => Store.pairs([...document.querySelectorAll("[data-pair]:checked")].map(e => e.dataset.pair)), T("Готово, все видят, кому покупать")),
   spin: () => { if (!spinning) act(async () => { if (tab !== "now") go("now"); await Store.spin(); $("play").scrollIntoView({ block: "center" }); }); },

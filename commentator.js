@@ -50,7 +50,7 @@
         const o = { p, b: bar[b], c: S.ch[bar[b].challenge_id] };
         const photos = p.photos.filter(f => f.bar === b).sort((x, y) => x.at < y.at ? -1 : 1);
         // отметка вместе с фото даёт одну реплику, а не две
-        if (!(photos[0] && Math.abs(new Date(photos[0].at) - new Date(m.arrived_at)) < 5000)) add("checkin", m.arrived_at, `in-${p.id}-${b}`, o);
+        if (!(photos[0] && Math.abs(new Date(photos[0].at) - new Date(m.arrived_at)) < 5000)) add("checkin", p.arr?.[b], `in-${p.id}-${b}`, o);
         if (photos[0]) add(bar[b].food ? "foodph" : "photo", photos[0].at, `ph-${p.id}-${b}`, { ...o, photo: photos[0] });
         if (m.result && o.c) add(m.result, m.result_at, `${m.result}-${p.id}-${b}`, o);
         if (m.result === "fail") add("shot", m.shot_at, `shot-${p.id}-${b}`, o);
