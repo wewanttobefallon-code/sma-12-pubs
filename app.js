@@ -109,11 +109,13 @@ function renderNow() {
       <div class="row"><a class="btn" href="${gmaps(c)}" target="_blank" rel="noopener">${T("Маршрут в Google Maps")}</a></div>${boss() ? `<div class="mt">${mainStep()}</div>` : ""}`);
   $("play").hidden = !!end; // до старта барабан виден, но не крутится
   const ch = c && S.ch[c.challenge_id];
-  if (!c) put("task", `<h2>${T("Барабан ждёт")}</h2><p>${boss() ? T("Нажми «Идём в…» выше, и его можно будет крутить.") : T("Первый раз крутим по дороге в первый бар.")}</p>`);
-  else put("task", spinning ? `<h2>${T("Крутится…")}</h2><p class="soft">${T("Чача затаила дыхание.")}</p>` : ch ? `${artImg(ch)}<p class="soft">${T("Задание этого бара")}</p><h2>${h(chT(ch))}</h2><p>${h(chB(ch))}</p>${boss() && c.arrived_at && !c.finish ? `<p class="soft mt">${T("Новое задание можно крутить, когда пойдёте в следующий бар.")}</p>` : ""}${boss() && !c.arrived_at && !c.finish ? `<button class="mt" data-a="spin">${T("Крутить ещё раз")}</button>` : ""}` : `<h2>${T("Барабан ждёт")}</h2><p>${boss() ? T("Крути перед входом в бар.") : T("Ведущий крутит его перед входом в бар.")}</p>${boss() ? `<button class="big mt" data-a="spin">${T("Крутить барабан")}</button>` : ""}`);
-
   const mode = spinning || toy?.run ? "spin" : toy ? "toy" : ch ? "done" : "idle", fun = toy && !toy.run && S.ch[toy.id];
-  put("host", `<button data-a="host" aria-label="${T("Ведущий у барабана")}"><img alt="" src="${Art.host(mode === "spin" || mode === "idle")}"></button><div><b>${h(Host.line(mode))}</b>${fun ? `<p>${T("Тебе выпало: {0}", `<button class="link" data-a="chinfo" data-id="${toy.id}">${h(chT(fun))}</button>`)}</p>` : ""}<small>${fun ? T("Это для забавы. Задание бара выпадает только на барабане ведущего.") : T("На барабане ещё {0}. Нажми на любое, чтобы прочитать.", T.n(onWheel().length, "задание", "задания", "заданий"))}</small></div>`);
+  const real = !c ? `<h2>${T("Барабан ждёт")}</h2><p>${boss() ? T("Нажми «Идём в…» выше, и его можно будет крутить.") : T("Первый раз крутим по дороге в первый бар.")}</p>`
+    : spinning ? `<h2>${T("Крутится…")}</h2><p class="soft">${T("Чача затаила дыхание.")}</p>` : ch ? `${artImg(ch)}<p class="soft">${T("Задание этого бара")}</p><h2>${h(chT(ch))}</h2><p>${h(chB(ch))}</p>${boss() && c.arrived_at && !c.finish ? `<p class="soft mt">${T("Новое задание можно крутить, когда пойдёте в следующий бар.")}</p>` : ""}${boss() && !c.arrived_at && !c.finish ? `<button class="mt" data-a="spin">${T("Крутить ещё раз")}</button>` : ""}` : `<h2>${T("Барабан ждёт")}</h2><p>${boss() ? T("Крути перед входом в бар.") : T("Ведущий крутит его перед входом в бар.")}</p>${boss() ? `<button class="big mt" data-a="spin">${T("Крутить барабан")}</button>` : ""}`;
+  // выпавшее для забавы показываем так же крупно, а задание бара, если оно есть, остаётся ниже
+  put("task", toy?.run ? `<h2>${T("Крутится…")}</h2><p class="soft">${T("Чача затаила дыхание.")}</p>` : fun ? `${artImg(fun)}<p class="soft">${T("Тебе выпало, просто для забавы")}</p><h2>${h(chT(fun))}</h2><p>${h(chB(fun))}</p>${ch ? `<div class="real">${real}</div>` : ""}` : real);
+
+  put("host", `<img alt="${T("Ведущий у барабана")}" src="${Art.host(mode === "spin" || mode === "idle")}"><div><b>${h(Host.line(mode))}</b><small>${fun ? T("Это для забавы. Задание бара выпадает только на барабане ведущего.") : T("На барабане ещё {0}. Нажми на любое, чтобы прочитать.", T.n(onWheel().length, "задание", "задания", "заданий"))}</small></div>`);
   put("toy", !boss() || !c ? `<button style="width:100%" data-a="toy" ${mode === "spin" ? "disabled" : ""}>${T("Покрутить для себя")}</button>` : "");
   renderChallenges(); renderMap(); renderCrew();
   $("now").classList.toggle("new", !me);
@@ -267,7 +269,6 @@ async function speak() {
 }
 setInterval(() => { commentate(); speak(); }, 2000);
 setInterval(() => S && tab === "now" && !S.started && renderNow(), 20000);
-setInterval(() => { if (S && tab === "now" && !spinning && !toy?.run && !document.hidden) { Host.next(); renderNow(); } }, 14000);
 
 // ---------- компания ----------
 function dots(p) { return `<div class="dots" aria-hidden="true">${S.bars.filter(b => !b.reserve && !b.finish).map(b => { const m = p.marks[b.id]; return `<i class="${m?.photos ? "d" : m?.arrived_at ? "h" : ""} ${m?.result === "fail" ? "f" : ""}"></i>`; }).join("")}</div>`; }
@@ -455,7 +456,7 @@ const A = {
   photo: d => { if (!Store.canPhoto) return toast(T("Загружать фото могут только приглашённые редакторы")); fileFor = { id: d.id, bar: S.cur.id }; $("file").click(); },
   status: d => act(() => Store.status(d.id, S.players.find(p => p.id === d.id).status === d.s ? "" : d.s)),
   goto: d => { $("dlg").close(); const f = () => act(() => Store.goto(d.id)).then(() => scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" })); S.cur && !S.cur.arrived_at && d.id !== S.cur.id ? ask(T("В бар {0} ещё не пришли. Пропустить его?", S.cur.name), T("Пропустить"), f) : f(); },
-  toy: () => toySpin(), host: () => { Host.next(); render(); },
+  toy: () => toySpin(),
   spin: () => { if (!spinning) act(async () => { if (tab !== "now") go("now"); await Store.spin(); $("play").scrollIntoView({ block: "center" }); }); },
   arrive: () => act(() => Store.arrive(true)), unarrive: () => act(() => Store.arrive(false)),
   finish: () => ask(T("Закончить вечер?"), T("Закончить"), () => act(() => Store.finish(true))), unfinish: () => act(() => Store.finish(false)),
