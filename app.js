@@ -72,7 +72,6 @@ function wheel() {
     spinning = true; d.style.transform = `rotate(${360 * (calm ? 1 : 7) + end}deg)`; // при «меньше движения» один спокойный оборот
     setTimeout(() => { spinning = false; render(); navigator.vibrate?.(200); }, 5700);
   } else { // пока не крутили: то, что ещё осталось
-    if (!b) { seenSpin = ""; return; }
     const left = onWheel(), from = S.doneCount * 5 % (left.length || 1), ids = [...left.slice(from), ...left.slice(0, from)].slice(0, 12).map(c => c.id), sig = T.lang + ids;
     if (seenSpin === sig) return;
     seenSpin = sig; $("disc").classList.add("still"); $("disc").style.transform = ""; drawWheel(ids.length ? ids : ["?"]);
@@ -97,11 +96,12 @@ function renderNow() {
       <p>${S.bars[0] ? T("Встречаемся: {0}.", `<b>${h(S.bars[0].name)}</b>`) + " " : ""}${T("Свитер обязателен.")}</p>${boss() ? `<div class="mt">${mainStep()}</div>` : ""}`);
   } else put("stage", `<p class="soft">${c.finish ? T("Финиш, вне счёта.") : T("Бар {0} из {1}.", S.num, S.game.total)} ${c.arrived_at ? T("Пришли в {0}", hm(c.arrived_at)) : T("Идём туда")}</p><p class="name">${h(c.name)}</p>${c.note ? `<p class="soft">${h(T(c.note))}</p>` : ""}${S.ch[c.challenge_id] && !spinning ? `<p class="todo"><b>${T("Задание этого бара")}: ${h(chT(S.ch[c.challenge_id]))}</b><br>${h(chB(S.ch[c.challenge_id]))}</p>` : ""}
       <div class="row"><a class="btn" href="${gmaps(c)}" target="_blank" rel="noopener">${T("Маршрут в Google Maps")}</a></div>${boss() ? `<div class="mt">${mainStep()}</div>` : ""}`);
-  $("play").hidden = !c || !!end;
+  $("play").hidden = !!end; // до старта барабан виден, но не крутится
   const ch = c && S.ch[c.challenge_id];
-  if (c) put("task", spinning ? `<h2>${T("Крутится…")}</h2><p class="soft">${T("Чача затаила дыхание.")}</p>` : ch ? `${artImg(ch)}<p class="soft">${T("Задание этого бара")}</p><h2>${h(chT(ch))}</h2><p>${h(chB(ch))}</p>${boss() && c.arrived_at && !c.finish ? `<p class="soft mt">${T("Новое задание можно крутить, когда пойдёте в следующий бар.")}</p>` : ""}${boss() && !c.arrived_at && !c.finish ? `<button class="mt" data-a="spin">${T("Крутить ещё раз")}</button>` : ""}` : `<h2>${T("Барабан ждёт")}</h2><p>${boss() ? T("Крути перед входом в бар.") : T("Ведущий крутит его перед входом в бар.")}</p>${boss() ? `<button class="big mt" data-a="spin">${T("Крутить барабан")}</button>` : ""}`);
+  if (!c) put("task", `<h2>${T("Барабан ждёт")}</h2><p>${boss() ? T("Нажми «Идём в…» выше, и его можно будет крутить.") : T("Первый раз крутим по дороге в первый бар.")}</p>`);
+  else put("task", spinning ? `<h2>${T("Крутится…")}</h2><p class="soft">${T("Чача затаила дыхание.")}</p>` : ch ? `${artImg(ch)}<p class="soft">${T("Задание этого бара")}</p><h2>${h(chT(ch))}</h2><p>${h(chB(ch))}</p>${boss() && c.arrived_at && !c.finish ? `<p class="soft mt">${T("Новое задание можно крутить, когда пойдёте в следующий бар.")}</p>` : ""}${boss() && !c.arrived_at && !c.finish ? `<button class="mt" data-a="spin">${T("Крутить ещё раз")}</button>` : ""}` : `<h2>${T("Барабан ждёт")}</h2><p>${boss() ? T("Крути перед входом в бар.") : T("Ведущий крутит его перед входом в бар.")}</p>${boss() ? `<button class="big mt" data-a="spin">${T("Крутить барабан")}</button>` : ""}`);
 
-  if (c) put("host", `<img alt="${T("Ведущий у барабана")}" src="${Art.host(spinning || !ch)}"><div><b>${spinning ? T("Крутится! Держите чачу.") : ch ? T("Есть такое задание!") : T("Вращайте барабан!")}</b><small>${T("На барабане ещё {0}. Прошедшие задания сюда не возвращаются.", T.n(onWheel().length, "задание", "задания", "заданий"))} ${T("Нажми на задание на барабане, чтобы прочитать, что оно значит.")}</small></div>`);
+  put("host", `<img alt="${T("Ведущий у барабана")}" src="${Art.host(spinning || !ch)}"><div><b>${spinning ? T("Крутится! Держите чачу.") : ch ? T("Есть такое задание!") : T("Вращайте барабан!")}</b><small>${T("На барабане ещё {0}. Прошедшие задания сюда не возвращаются.", T.n(onWheel().length, "задание", "задания", "заданий"))} ${T("Нажми на задание на барабане, чтобы прочитать, что оно значит.")}</small></div>`);
   renderChallenges(); renderMap(); renderCrew();
   $("now").classList.toggle("new", !me);
   if (!me) {
