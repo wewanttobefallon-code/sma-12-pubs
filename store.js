@@ -36,7 +36,9 @@
       }
       return { ...p, first: p.first || p.name, photos, marks };
     }).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
-    for (const p of S.players) {
+    S.archive = S.players.filter(p => p.archived); S.players = S.players.filter(p => !p.archived); // архив видит только ведущий, данные целы
+    S.away = S.archive.some(p => p.id === Store.me);
+    for (const p of [...S.players, ...S.archive]) {
       p.short = p.first;
       p.ach = Look.earned(p, S.players, raw.judge[p.id]?.gifts);
       p.look = Look.clean(p.look, p.ach);
@@ -107,6 +109,12 @@
 
   const blank = { goto_at: null, arrived_at: null, done_at: null, challenge_id: null, challenge_at: null, spin: null, crew: null }, noPairs = { pairs: null, pairs_at: null };
 
+  // у человека остаются имя, персонаж и предложения; отметки, фото и статус стираются
+  async function clean(p) {
+    for (const f of p.photos) if (!Store.test) for (const a of [f.full, f.thumb]) assets?.delete(a).catch(() => {});
+    await set("players/" + p.id, { ...raw.players[p.id], status: "", hang: null, hang_at: null, arr: {}, shot: {}, photos: {}, lat: null, lng: null, loc_at: null });
+  }
+
   Object.assign(Store, {
     onChange: f => subs.add(f),
     async start() {
@@ -171,6 +179,18 @@
     url: id => /^(blob:|data:image\/)/.test(id) && Store.test ? id : assets?.url ? assets.url(id, () => Store.state && build()) : "/_blob/" + encodeURIComponent(id),
 
     // ---- ведущий ----
+    // ведущий сам выбирает, где группа, без барабана и по порядку: бары до этого места пройдены, после него чистые; null: ещё не начали
+    async place(id) {
+      const S = Store.state, L = S.bars.filter(b => !b.reserve), i = L.findIndex(b => b.id === id), at = now(); need(id === null || i >= 0, T("Этого бара нет в маршруте"));
+      const toast = L[i]?.finish && !L[i].challenge_id && S.challenges.find(c => c.enabled && c.pin === "last");
+      await Promise.all(L.map((b, k) => k < i ? b.done_at ? 0 : upd("bars/" + b.id, { done_at: at }) : k > i || id === null ? b.goto_at || b.arrived_at || b.done_at || b.challenge_id || b.pairs ? upd("bars/" + b.id, { ...blank, ...(b.food ? noPairs : {}) }) : 0
+        : upd("bars/" + b.id, { goto_at: at, arrived_at: at, done_at: null, crew: Store.crew({}), ...(toast ? { challenge_id: toast.id, challenge_at: at } : {}) })));
+      await upd("game/main", { current: id, finished_at: null, ...(id === null ? { spot: null } : {}) });
+    },
+    archive: (id, on) => upd("players/" + id, { archived: on }),
+    wipe: async id => { const S = Store.state; await clean([...S.players, ...S.archive].find(p => p.id === id)); if (raw.judge[id]) await del("judge/" + id); },
+    // запись эфира собирается из данных, поэтому её не удаляем, а прячем вместе с её временем
+    hide: (key, at) => run("comments/hidden", ref => { const v = { [key + "@" + at]: { hide: true } }; return raw.comments.hidden ? ref.update(v) : ref.set(v); }),
     // кто в баре: все, кто с группой; отмечаться никому не нужно
     crew: b => [...new Set([...(b.crew || []), ...Store.state.hanging.map(p => p.id)])],
     async goto(bar) {
@@ -266,10 +286,7 @@
       const S = Store.state;
       await upd("game/main", { current: null, finished_at: null, spot: null });
       for (const b of S.bars) if (b.goto_at || b.arrived_at || b.challenge_id || b.done_at || b.pairs) await upd("bars/" + b.id, { ...blank, ...(b.food ? noPairs : {}) });
-      for (const p of S.players) {
-        for (const f of p.photos) if (!Store.test) for (const a of [f.full, f.thumb]) assets?.delete(a).catch(() => {});
-        await set("players/" + p.id, { ...raw.players[p.id], status: "", hang: null, hang_at: null, arr: {}, shot: {}, photos: {}, lat: null, lng: null, loc_at: null });
-      }
+      for (const p of [...S.players, ...S.archive]) await clean(p);
       for (const c of ["judge", "says", "comments"]) for (const id of Object.keys(raw[c])) await del(`${c}/${id}`);
     },
   });

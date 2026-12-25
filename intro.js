@@ -40,7 +40,7 @@
   const SCENES = [
     [() => T("12 баров СМА"), () => say("Уникальное событие, 2026 edition. «Сма» по-грузински значит «пить».", "Уже второй год: в последнюю субботу года обходим компанией 12 баров Тбилиси."),
       t => { sky("#8d0b22"); lights(t); snow(t); R(20, 10, 64, 12, GOLD); text("2026 edition", W / 2, 16.3, 6.6, INK); snowland(); tree(W / 2, G + 2, t, 1.6); CAST.forEach((c, i) => man(c, [12, 30, 52, 74, 92][i], G + 7 + i % 2 * 3 - hop(t, i), { beer: true })); }],
-    [() => T("Откуда это"), () => say("В Ирландии перед Рождеством есть традиция «12 Pubs of Christmas»: бары, глупые свитера и дурацкие задания.", "У нас то же самое, только в Тбилиси и с чачей."),
+    [() => T("Откуда это"), () => say("В Ирландии перед Рождеством есть традиция «12 Pubs of Christmas»: бары, глупые свитера и дурацкие задания.", "У нас то же самое, только в Тбилиси, с гостями бара SMA и пивом."),
       t => { sky("#23305c"); const o = calm ? 0 : t * .018; for (let i = 0; i < 5; i++) { const a = ((i * 36 - o) % 180 + 180) % 180 - 38; house(a, 32, 40 + i % 3 * 6, ["#9c3b2a", "#2f6b57", "#b06a3c", "#5a4a86", "#8d0b22"][i], t, i); } snow(t); snowland(); CAST.forEach((c, i) => man(c, 14 + i * 19, G + 8 + i % 2 * 2, { f: calm ? 0 : walk(t + i * 90), beer: i % 2 })); }],
     [() => T("Когда и где"), () => { const L = S.bars.filter(b => !b.reserve); return [Intro.when(), ...say(["Старт: {0} (@sma.tbilisi). Дальше 12 баров пешком и финиш снова в SMA.", L[0]?.name || "SMA"], ...(L.some(b => b.food) ? [["По пути перерыв на еду: {0}. Каждый покупает еду случайному другу.", L.find(b => b.food).name]] : []))]; }, route],
     [() => T("Глупый новогодний свитер"), () => say("Это пропуск на вечер. Без свитера первый штраф.", "Купить можно в Waikiki, Koton, H&M или в «Галерее» рядом с SMA. За редким экземпляром иди на Дезертирский рынок."),
@@ -63,7 +63,7 @@
     i = Math.max(0, Math.min(SCENES.length - 1, n)); t0 = performance.now(); S = Store.state;
     const [title, body] = SCENES[i], P = body(), last = i === SCENES.length - 1; dur = 2600 + (title() + P.join("")).length * 48;
     box.querySelector(".bars").innerHTML = SCENES.map((_, j) => `<i class="${j < i ? "d" : ""}"><b></b></i>`).join("");
-    box.querySelector(".txt").innerHTML = `<h2>${esc(title())}</h2>${P.map(p => `<p>${esc(p)}</p>`).join("")}`;
+    box.querySelector(".txt").innerHTML = `${i ? "" : `<p class="date">${esc(Intro.when())}</p>`}<h2>${esc(title())}</h2>${P.map(p => `<p>${esc(p)}</p>`).join("")}`;
     box.querySelector("[data-i=skip]").textContent = T("Пропустить"); box.querySelector("[data-i=skip]").style.visibility = last ? "hidden" : "";
     box.querySelector("[data-i=back]").textContent = T("Назад"); box.querySelector("[data-i=back]").disabled = !i;
     box.querySelector("[data-i=next]").textContent = last ? Store.state.me ? T("Понятно") : T("Я с вами") : T("Листать дальше"); shown = T.lang; frame(t0);
@@ -87,7 +87,7 @@
     get on() { return !!box?.open; },
     SCENES: SCENES.length,
     // кадр сцены на чужом холсте и её текст: из этого собирается видео, site/video.mjs
-    still(n, t, ctx) { S = Store.state; x = ctx; ctx.setTransform(K, 0, 0, K, 0, 0); ctx.imageSmoothingEnabled = false; SCENES[n][2](t); return [SCENES[n][0](), SCENES[n][1]()]; }, W: W * K, H: H * K,
+    still(n, t, ctx) { S = Store.state; x = ctx; ctx.setTransform(K, 0, 0, K, 0, 0); ctx.imageSmoothingEnabled = false; SCENES[n][2](t); return [SCENES[n][0](), SCENES[n][1](), n ? "" : Intro.when()]; }, W: W * K, H: H * K,
   };
   const el = document.getElementById("intro");
   el.addEventListener("click", e => {

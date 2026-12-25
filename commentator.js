@@ -62,10 +62,11 @@
       add(b.food ? "foodgoto" : "goto", b.goto_at, `goto-${b.id}`, o);
       if (o.c) add("spin", b.challenge_at, `spin-${b.id}-${b.challenge_id}`, o);
       add(b.food ? "foodin" : "arrive", b.arrived_at, `arr-${b.id}`, o);
-      if (b.food) add("pairs", b.pairs && b.pairs_at, "pairs", { b }); else add("done", b.done_at, `done-${b.id}`, o);
+      if (b.food) add("pairs", b.pairs && b.pairs_at, "pairs", { b }); else if (b.arrived_at) add("done", b.done_at, `done-${b.id}`, o);
     }
     add("finish", S.game.finished_at, "finish");
     for (const s of S.says) add("say", s.at, "say-" + s.id, { text: s.text, id: s.id });
+    for (let i = out.length; i--;) if (S.comments[out[i].key + "@" + out[i].at]?.hide) out.splice(i, 1); // убрано ведущим
     out.sort((a, b) => b.at - a.at);
     const lines = { ru: LINES, en: LINES_EN, ka: PAB_KA.lines }[T.lang];
     for (const e of out) {
