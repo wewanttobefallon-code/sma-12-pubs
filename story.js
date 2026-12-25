@@ -59,7 +59,11 @@
       const a = 440, m = 540; line(p.first, a, top + 150, 72, m);
       let y = top + 200;
       if (now) { line(T(S.moving ? "Сейчас иду в" : "Сейчас здесь"), a, y + 20, 32, m, { f: "#bfe6d0", w: 500, font: TEXT }); y = wrap(now.name, a, y + 68, 42, m, 2, { w: 800 }) + 40; }
-      for (const q of F.ach) { if (y + 104 > top + ph - 20) break; box(a, y, m, 104, 24, GOLD); line(T("Ачивка"), a + 26, y + 38, 26, m - 52, { f: "#7a5200", w: 600, font: TEXT }); line(T.f(q, "title"), a + 26, y + 82, 38, m - 52, { f: INK, w: 800, font: TEXT }); y += 116; }
+      // редкие вещи: мало, значит с названием, много, значит плитками, чтобы влезли все
+      const R = F.ach, room = top + ph - 24 - y - 50, pic = (q, u, v, w, h) => { const [a, b, n] = Look.zoom(q.cat, q.item), i = Look.sprite({ ...p.look, [q.cat]: q.item }, 1, 0, false), k = Math.floor(Math.min(w, h) / n); x.drawImage(i, a, b, n, n, Math.round(u + (w - n * k) / 2), Math.round(v + (h - n * k) / 2), n * k, n * k); };
+      if (R.length) { line(T("Редкие вещи: {0} из {1}", R.length, Look.ACH.length), a, y + 26, 32, m, { f: GOLD, w: 800, font: TEXT }); y += 50; }
+      if (R.length * 104 - 12 <= room) for (const q of R) { box(a, y, m, 92, 22, CARD); pic(q, a + 10, y + 2, 92, 88); line(T(q.itemName), a + 116, y + 42, 34, m - 136, { f: INK, w: 800, font: TEXT }); line(T.f(q, "title"), a + 116, y + 74, 24, m - 136, { f: "#7a5a55", font: TEXT }); y += 104; }
+      else { let n = 4, z; for (; ; n++) { z = (m - (n - 1) * 12) / n; if (Math.ceil(R.length / n) * (z + 12) - 12 <= room || n > 12) break; } R.forEach((q, i) => { const u = a + i % n * (z + 12), v = y + Math.floor(i / n) * (z + 12); box(u, v, z, z, 16, CARD); pic(q, u + 2, v + 2, z - 4, z - 4); }); }
     }
     if (pre) return { canvas: c, facts: F };
     const n = Math.max(F.total, 1), step = 960 / n, k = Math.min(7, Math.floor(step / 10.5)); // кружки: сколько выпито

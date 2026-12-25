@@ -1,6 +1,12 @@
 // Обычный сайт: те же claude.use("db" | "assets" | "user" | "tts" | "links"), но поверх Supabase.
 // Адрес и открытый ключ базы лежат в site-config.js. Доступ дают ссылки: #i=приглашение, #me=личная, #host=ключ ведущего (старые #admin= тоже работают).
 {
+  // иконка на экран. Андроид ставит её одной кнопкой, и она открывает тот же вход, что в браузере. Айфон хранит вход иконки отдельно,
+  // поэтому ему описание приложения не даём: он запомнит адрес страницы, а в нём личный ключ.
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  window.PAB_ICON = { os: ios ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "", ask: null };
+  if (!ios) { const l = document.createElement("link"); l.rel = "manifest"; l.href = "app.webmanifest"; document.head.append(l); }
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); window.PAB_ICON.ask = e; });
   const { url, key, open } = window.PAB_SITE, mem = {};
   const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem("pab-" + k) || mem[k]; localStorage.setItem("pab-" + k, v); } catch { if (v === undefined) return mem[k]; } mem[k] = v; };
   const rnd = () => [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");

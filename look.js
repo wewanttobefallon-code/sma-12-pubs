@@ -168,5 +168,12 @@
     if (urls.size > 900) urls.clear();
     const u = c.toDataURL(); urls.set(k, u); return u;
   }
-  window.Look = { ITEMS, CATS, COLORS, ACH, BASE, GW, GH, earned, clean, random, sprite, url };
+  // куда смотреть, чтобы увидеть вещь: квадрат вокруг клеток, которые она меняет, [слева, сверху, сторона]
+  function zoom(cat, k) {
+    const px = v => sprite({ ...BASE, [cat]: v }, 1, 0, false).getContext("2d").getImageData(0, 0, GW, GH).data, a = px(k), q = px(ITEMS[cat].find(i => i[0] !== k && (i[0] === "none" || !ITEMS[cat].some(j => j[0] === "none")))[0]); let l = GW, t = GH, r = 0, b = 0;
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const i = (y * GW + x) * 4; if ([0, 1, 2, 3].some(n => a[i + n] !== q[i + n])) { l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1); } }
+    const n = Math.min(GW, Math.max(13, r - l, b - t)), at = (p, max) => Math.max(0, Math.min(max - n, Math.round(p - n / 2)));
+    return [at((l + r) / 2, GW), at((t + b) / 2, GH), n];
+  }
+  window.Look = { zoom, ITEMS, CATS, COLORS, ACH, BASE, GW, GH, earned, clean, random, sprite, url };
 }
