@@ -2,10 +2,11 @@
 // Адрес и открытый ключ базы лежат в site-config.js. Доступ дают ссылки: #i=приглашение, #me=личная, #host=ключ ведущего (старые #admin= тоже работают).
 {
   // иконка на экран. Андроид ставит её одной кнопкой, и она открывает тот же вход, что в браузере. Айфон хранит вход иконки отдельно,
-  // поэтому ему описание приложения не даём: он запомнит адрес страницы, а в нём личный ключ.
+  // и Safari на компьютере тоже. Им описание приложения не даём: они запомнят адрес страницы, поэтому личный ключ в нём остаётся (pin).
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-  window.PAB_ICON = { os: ios ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "", ask: null };
-  if (!ios) { const l = document.createElement("link"); l.rel = "manifest"; l.href = "app.webmanifest"; document.head.append(l); }
+  const safari = ios || /Safari/.test(navigator.userAgent) && !/Chrom|Edg|Android/.test(navigator.userAgent);
+  window.PAB_ICON = { hash: "", pin: u => { if (safari) history.replaceState(null, "", window.PAB_ICON.hash = "#" + u.split("#")[1]); }, os: ios ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "", ask: null };
+  if (!safari) { const l = document.createElement("link"); l.rel = "manifest"; l.href = "app.webmanifest"; document.head.append(l); }
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); window.PAB_ICON.ask = e; });
   const { url, key, open } = window.PAB_SITE, mem = {};
   const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem("pab-" + k) || mem[k]; localStorage.setItem("pab-" + k, v); } catch { if (v === undefined) return mem[k]; } mem[k] = v; };
@@ -17,6 +18,9 @@
   else if (q.get("i") && !keep("boss")) keep("key", q.get("i"));
   if (open && !keep("boss")) keep("key", open); // открытый вход: хватает адреса сайта, код приглашения лежит в site-config.js
   if (["host", "admin", "me", "i"].some(k => q.get(k))) history.replaceState(null, "", location.pathname);
+  if (host || q.get("me")) window.PAB_ICON.pin(host ? "#host=" + host : "#me=" + q.get("me"));
+  // личную ссылку вставили в уже открытую вкладку: браузер меняет только хвост адреса и страницу не перезагружает
+  addEventListener("hashchange", () => { const n = new URLSearchParams(location.hash.slice(1)); if (["host", "admin", "me", "i"].some(k => n.get(k))) location.reload(); });
   if (!keep("token")) keep("token", rnd());
   const who = () => ({ p_key: keep("key") || "", p_token: keep("token") });
   const err = code => Object.assign(new Error(code), { code });

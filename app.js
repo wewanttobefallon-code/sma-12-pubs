@@ -348,7 +348,7 @@ const standalone = navigator.standalone || matchMedia("(display-mode:standalone)
 async function install() {
   const I = window.PAB_ICON || {};
   if (I.ask && S.me) { const e = I.ask; I.ask = null; try { await e.prompt(); if ((await e.userChoice).outcome === "accepted") { if ($("dlg").open) $("dlg").close(); toast(T("Иконка добавлена на экран")); } return; } catch { /* телефон передумал, показываем подсказку */ } }
-  if (S.me || boss()) try { history.replaceState(null, "", new URL(await Store.links.mine()).hash); } catch { return toast(T("Нет связи. Попробуй ещё раз")); }
+  if (S.me || boss()) try { const u = await Store.links.mine(); history.replaceState(null, "", new URL(u).hash); I.pin?.(u); } catch { return toast(T("Нет связи. Попробуй ещё раз")); }
   open(`<div class="row"><img src="icon-180.png" width="72" height="72" alt="" style="border-radius:16px"><h2 class="grow" style="margin:0">${T("Иконка на экран телефона")}</h2></div>${S.me || boss() ? "" : `<p class="mt"><b>${T("Сначала запишись, чтобы иконка открывала твоего персонажа.")}</b></p>`}${I.os === "android" ? "" : `${I.os ? "" : `<h3 class="mt">iPhone, Safari</h3>`}<ol><li>${T("Закрой это окно и нажми «Поделиться» внизу экрана. Нет такой кнопки? Она под тремя точками.")}</li><li>${T("Выбери «На экран „Домой“».")}</li><li>${T("Нажми «Добавить».")}</li></ol>`}${I.os === "ios" ? "" : `${I.os ? "" : `<h3 class="mt">Android, Chrome</h3>`}<p class="mt">${T("Меню с тремя точками, затем «Добавить на главный экран».")}</p>`}<p class="mt">${S.me || boss() ? T("Иконка сразу откроет сайт под твоим персонажем.") + " " : ""}${T("Если сайт открыт внутри Telegram или Инстаграма, сначала открой его в Safari или Chrome по своей личной ссылке.")}</p>`);
 }
 let card = null; // {url, file}
@@ -397,7 +397,7 @@ function renderSignup() {
   if (box._l === T.lang) return on;
   if (box._l) readNames(); else draft = back && !back.id && !back.guest ? back : newDraft(null, false, null);
   back = null; box._l = T.lang;
-  put("signup", `<div class="ask"><button style="width:100%" data-a="tour">${T("Что это за поход")}</button></div><div>${makerHTML(T("Собери своего персонажа"), T("Я в деле"))}<p class="soft mt">${T(Store.links ? "После записи получишь личную ссылку: по ней попадёшь к своему персонажу с любого телефона." : "Персонаж привяжется к твоему аккаунту Claude. Зайди с ним с любого телефона, и попадёшь сразу сюда.")}</p><button class="mt" style="width:100%" data-a="skip">${T("Пока просто посмотреть")}</button>${boss() && !TestMode.on ? `<button class="mt" style="width:100%" data-a="tstart">${T("Тестовый режим")}</button>` : ""}</div>`);
+  put("signup", `<div class="ask"><button style="width:100%" data-a="tour">${T("Что это за поход")}</button>${Store.links && !TestMode.on ? `<details class="mt" ${standalone ? "open" : ""}><summary>${T("Уже есть персонаж?")}</summary><p class="soft">${T("Вставь свою личную ссылку, и он вернётся.")}</p><input id="oldlink" autocomplete="off" aria-label="${T("Личная ссылка")}" placeholder="https://…#me="><button class="mt" style="width:100%" data-a="enter">${T("Войти")}</button></details>` : ""}</div><div>${makerHTML(T("Собери своего персонажа"), T("Я в деле"))}<p class="soft mt">${T(Store.links ? "После записи получишь личную ссылку: по ней попадёшь к своему персонажу с любого телефона." : "Персонаж привяжется к твоему аккаунту Claude. Зайди с ним с любого телефона, и попадёшь сразу сюда.")}</p><button class="mt" style="width:100%" data-a="skip">${T("Пока просто посмотреть")}</button>${boss() && !TestMode.on ? `<button class="mt" style="width:100%" data-a="tstart">${T("Тестовый режим")}</button>` : ""}</div>`);
   paintMaker(); return on;
 }
 function paintMaker() {
@@ -465,7 +465,7 @@ const ask = (q, yes, f) => { open(`<h2>${h(q)}</h2><button class="big bad" data-
 let busy = 0;
 async function act(f, ok) { if (busy) return; busy = 1; try { await f(); if (ok) toast(ok); return true; } catch (e) { toast(e.message || T("Не получилось")); } finally { busy = 0; } }
 const closing = async (f, ok) => { if (!await act(f, ok)) return false; $("dlg").close(); return true; };
-const hashFor = t => Store.owner && Store.links ? "#host" : t === "desk" ? location.pathname : "#" + t; // у ведущего в адресе всегда host, без ключа
+const hashFor = t => window.PAB_ICON?.hash ? window.PAB_ICON.hash : Store.owner && Store.links ? "#host" : t === "desk" ? location.pathname : "#" + t; // у ведущего в адресе всегда host, без ключа
 function go(t) { tab = t; stopPlacing(); if ($("dlg").open) $("dlg").close(); try { history.replaceState(null, "", hashFor(t)); sessionStorage.setItem("pab-desk", t === "desk" ? "1" : ""); } catch {} render(); scrollTo(0, Math.min(scrollY, document.querySelector("nav").offsetTop)); }
 
 async function shrink(file, max, q) {
@@ -489,7 +489,7 @@ const A = {
   mkitem: d => { const a = Look.ITEMS[draft.cat].find(x => x[0] === d.v)[2]; if (a && !draft.ach[a]) return toast(T("Откроется за ачивку: {0}", chB(Look.ACH.find(x => x.id === a)))); draft.look[draft.cat] = d.v; paintMaker(); },
   story: () => story(), install: () => install(), share: () => navigator.share({ files: [card.file] }).catch(e => { if (e.name !== "AbortError") toast(T("Не получилось")); }),
   psave: () => { const { id, guest, first, look } = readNames(), d = { first, look }; closing(() => id ? Store.profile(id, d) : guest ? Store.addGuest(d) : Store.join(d), id ? T("Сохранено") : guest ? T("Участник добавлен") : T("Ты в составе!")).then(saved => { if (saved && !id && !guest && Store.links && !TestMode.on) A.mylink({ id: Store.me }); }); },
-  mylink: d => act(async () => { const u = await Store.links.of(d.id), own = d.id === Store.me; linkDialog(own ? T("Твоя личная ссылка") : T("Личная ссылка: {0}", S.players.find(p => p.id === d.id)?.name), own ? T("Сохрани её себе, например в «Избранное» в Telegram. По ней ты вернёшься к своему персонажу с любого телефона. Другим не отправляй: кто её откроет, будет играть за тебя.") : T("Отправь её только этому человеку: по ней он попадёт к своему персонажу."), u, own && !standalone); }),
+  mylink: d => act(async () => { const u = await Store.links.of(d.id), own = d.id === Store.me; if (own) window.PAB_ICON?.pin(u); linkDialog(own ? T("Твоя личная ссылка") : T("Личная ссылка: {0}", S.players.find(p => p.id === d.id)?.name), own ? T("Сохрани её себе, например в «Избранное» в Telegram. По ней ты вернёшься к своему персонажу с любого телефона. Другим не отправляй: кто её откроет, будет играть за тебя.") : T("Отправь её только этому человеку: по ней он попадёт к своему персонажу."), u, own && !standalone); }),
   bosslink: () => act(async () => linkDialog(T("Моя ссылка ведущего"), T("Открывает «Пульт» на любом устройстве. Никому её не отправляй."), await Store.links.mine())),
   invite: () => act(async () => linkDialog(T("Ссылка для друзей"), T("Отправь её в общий чат. Каждый откроет, создаст персонажа и появится на карте."), await Store.links.invite())),
   copy: async () => { const i = $("mylink"); try { await navigator.clipboard.writeText(i.value); } catch { i.select(); document.execCommand("copy"); } $("copied").textContent = T("Скопировано"); },
@@ -523,6 +523,7 @@ const A = {
   inew: d => ideaDialog(d.id), isave: () => { const d = { bar: $("ibar").value, name: $("iname").value, link: $("ilink").value, why: $("iwhy").value }; closing(() => Store.idea(d), T("Предложение отправлено")); },
   vote: d => act(() => Store.vote(d.k, d.on === "1")), idrop: d => act(() => Store.ideaDrop(ideaBy(d.k))), ino: d => act(() => Store.ideaState(ideaBy(d.k), "no")), iyes: d => takeIdea(ideaBy(d.k)),
   tour: () => Intro.open(),
+  enter: () => { const m = $("oldlink").value.match(/#(me|host|admin)=[0-9a-f]{32,128}/); if (!m) return toast(T("Это не личная ссылка. Она длинная, с #me= в середине.")); if (location.hash === m[0]) location.reload(); else location.hash = m[0]; },
   arch: d => { const f = () => act(() => Store.archive(d.id, d.on === "1"), d.on === "1" ? T("Участник в архиве") : T("Участник вернулся")).then(() => d.on === "1" && $("dlg").open && $("dlg").close()); f(); },
   pwipe: d => ask(T("Стереть у {0} все отметки, штрафы и фото?", S.players.find(p => p.id === d.id)?.name), T("Стереть"), () => act(() => Store.wipe(d.id), T("Стёрто"))),
   evdel: d => act(() => Store.hide(d.k, +d.at)),
@@ -602,7 +603,7 @@ window.claude?.hot?.ready?.(d => { if (TABS.some(t => t[0] === d?.tab)) { tab = 
 setLang();
 Store.onChange(render);
 Store.start().then(async () => {
-  if (Store.owner && Store.links) history.replaceState(null, "", "#host");
+  if (Store.owner && Store.links) history.replaceState(null, "", hashFor(tab));
   render();
   if (!window.claude?.use || !Store.me) return;
   claude.use("tts").then(t => { tts = t; render(); }).catch(() => {});
